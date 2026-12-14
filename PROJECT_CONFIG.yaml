@@ -1,0 +1,88 @@
+project:
+  name: MoneyTask
+  tagline: "Manage your money like you manage your tasks."
+  platform: android
+  package_name: com.moneytask.app
+  primary_language: en
+  currency:
+    default_code: INR
+    symbol: "₹"
+    minor_unit: paise
+    minor_units_per_major: 100
+    numbering_system: en-IN
+
+android:
+  min_sdk: 23
+  target_sdk: 36
+  compile_sdk: 36
+  jdk_version: 17
+  core_library_desugaring: true
+
+architecture:
+  style: layered_single_module
+  di: manual_app_container
+  ui: jetpack_compose_material3
+  persistence: room_2_8_5_with_sqlcipher_4_21_0
+  preferences: datastore_preferences_non_sensitive_only
+  background_work: workmanager_2_11_2_and_justified_alarmmanager
+  security:
+    database_encryption: sqlcipher_community_4_21_0_via_support_open_helper_factory
+    database_key_protection: android_keystore_aes_256_gcm_wrapped_file_in_no_backup_dir
+    sqlcipher_logging: disabled_via_noop_target_and_pragma_none
+    app_lock: biometric_prompt_separate_from_db_key_and_salted_pbkdf2_pin
+    backup_encryption: aes_256_gcm_with_pbkdf2_hmac_sha256_independent_passphrase
+
+privacy_and_restrictions:
+  local_only: true
+  internet_permission: prohibited
+  cloud_database: prohibited
+  remote_backend: prohibited
+  firebase: prohibited
+  supabase: prohibited
+  analytics_telemetry: prohibited
+  advertisements: prohibited
+  sms_reading: prohibited
+  bank_credentials: prohibited
+  auto_cloud_backup: prohibited
+  device_transfer_backup: prohibited
+  db_passwords_in_datastore_or_prefs: prohibited
+  floating_point_money: prohibited
+  ai_integrations: prohibited
+
+scope:
+  p0_mvp:
+    - dashboard
+    - income_and_expense_tracking
+    - multiple_accounts_and_transfers
+    - money_task_management
+    - bill_reminders
+    - transaction_history
+    - categories_india_defaults
+    - local_encrypted_database
+    - basic_financial_reports
+  p1_complete:
+    - budgets
+    - savings_goals
+    - recurring_obligations
+    - financial_calendar
+    - partial_payment_tracking
+    - search_and_filters
+    - csv_import_and_export
+    - encrypted_backup_and_restore
+    - app_lock
+    - advanced_analytics
+  p2_deferred:
+    - on_device_ocr_receipt_scanning
+    - home_screen_widgets
+    - transaction_templates
+    - advanced_financial_forecasting
+    - advanced_recurring_rules
+
+release:
+  version_name: "0.1.0-alpha"
+  version_code: 1
+  release_signing: deferred_to_phase_11
+  debug_builds_first: true
+  minify_enabled_release: true
+  shrink_resources_release: true
+  allow_backup: false

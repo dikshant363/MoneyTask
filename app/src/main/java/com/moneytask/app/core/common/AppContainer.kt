@@ -1,0 +1,81 @@
+package com.moneytask.app.core.common
+
+import android.content.Context
+import com.moneytask.app.core.database.MoneyTaskDatabase
+import com.moneytask.app.core.database.SchemaMetadataEntity
+import com.moneytask.app.core.security.DatabaseKeyManager
+import com.moneytask.app.data.repository.RoomAccountRepository
+import com.moneytask.app.data.repository.RoomBudgetRepository
+import com.moneytask.app.data.repository.RoomCategoryRepository
+import com.moneytask.app.data.repository.RoomGoalRepository
+import com.moneytask.app.data.repository.RoomImportBatchRepository
+import com.moneytask.app.data.repository.RoomLedgerRepository
+import com.moneytask.app.data.repository.RoomTaskRepository
+import com.moneytask.app.domain.repository.AccountRepository
+import com.moneytask.app.domain.repository.BudgetRepository
+import com.moneytask.app.domain.repository.CategoryRepository
+import com.moneytask.app.domain.repository.GoalRepository
+import com.moneytask.app.domain.repository.ImportBatchRepository
+import com.moneytask.app.domain.repository.LedgerRepository
+import com.moneytask.app.domain.repository.TaskRepository
+import kotlinx.coroutines.withContext
+
+/**
+ * Manual dependency injection container for MoneyTask.
+ * Keeps all wiring explicit without reflection or DI framework code generation.
+ */
+class AppContainer(
+    private val appContext: Context,
+    private val databaseOverride: MoneyTaskDatabase? = null,
+    val clock: ClockProvider = SystemClockProvider(),
+    val dispatchers: DispatcherProvider = DefaultDispatcherProvider(),
+) {
+    val databaseKeyManager: DatabaseKeyManager by lazy {
+        DatabaseKeyManager(appContext)
+    }
+    val database: MoneyTaskDatabase by lazy {
+        databaseOverride ?: MoneyTaskDatabase.createEncrypted(appContext, databaseKeyManager)
+    }
+
+    val accountRepository: AccountRepository by lazy {
+        RoomAccountRepository(database, clock, dispatchers)
+    }
+    val categoryRepository: CategoryRepository by lazy {
+        RoomCategoryRepository(database, clock, dispatchers)
+    }
+    val ledgerRepository: LedgerRepository by lazy {
+        RoomLedgerRepository(database, clock, dispatchers)
+    }
+    val taskRepository: TaskRepository by lazy {
+        RoomTaskRepository(database, clock, dispatchers)
+    }
+    val budgetRepository: BudgetRepository by lazy {
+        RoomBudgetRepository(database, dispatchers)
+    }
+    val goalRepository: GoalRepository by lazy {
+        RoomGoalRepository(database, clock, dispatchers)
+    }
+    val importBatchRepository: ImportBatchRepository by lazy {
+        RoomImportBatchRepository(database, dispatchers)
+    }
+
+    suspend fun verifyEncryptedDatabaseReady(): AppResult<String> = withContext(dispatchers.io) {
+        try {
+            val dao = database.schemaMetadataDao()
+            dao.upsert(
+                SchemaMetadataEntity(
+                    metaKey = "bootstrap_version",
+                    metaValue = "3",
+                    updatedAtMillis = clock.nowEpochMillis(),
+                ),
+            )
+            when (val seedResult = categoryRepository.seedDefaultCategories()) {
+                is AppResult.Error -> return@withContext AppResult.Error(seedResult.message, seedResult.cause)
+                is AppResult.Success -> Unit
+            }
+            AppResult.Success("Encrypted SQLCipher Room database ready (schema v3)")
+        } catch (t: Throwable) {
+            AppResult.Error("Database initialization failed", t)
+        }
+    }
+}

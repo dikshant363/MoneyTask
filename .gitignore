@@ -1,0 +1,28 @@
+# Build & IDE artifacts
+*.iml
+.gradle/
+.kotlin/
+.idea/
+/build/
+*/build/
+/captures/
+.DS_Store
+
+# Local configuration & secrets
+/local.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pepk
+key.properties
+keystore.properties
+
+# Local database & backup artifacts
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.mtbackup
+*.bin

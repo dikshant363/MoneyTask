@@ -1,0 +1,103 @@
+package com.moneytask.app.data.local.dao
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.moneytask.app.data.local.entity.BudgetEntity
+import com.moneytask.app.data.local.entity.GoalAllocationEntity
+import com.moneytask.app.data.local.entity.ImportBatchEntity
+import com.moneytask.app.data.local.entity.SavingsGoalEntity
+import com.moneytask.app.domain.model.BudgetPeriod
+import com.moneytask.app.domain.model.GoalStatus
+import com.moneytask.app.domain.model.RolloverPolicy
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+data class BudgetWithSpentRow(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "category_id") val categoryId: String,
+    @ColumnInfo(name = "limit_paise") val limitPaise: Long,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
+    @ColumnInfo(name = "period") val period: BudgetPeriod,
+    @ColumnInfo(name = "start_date") val startDate: LocalDate,
+    @ColumnInfo(name = "rollover_policy") val rolloverPolicy: RolloverPolicy,
+    @ColumnInfo(name = "spent_paise") val spentPaise: Long,
+)
+
+@Dao
+interface BudgetDao {
+
+    @Query(
+        """
+        SELECT b.id, b.category_id, b.limit_paise, b.currency_code, b.period, b.start_date, b.rollover_policy,
+               COALESCE(SUM(CASE
+                   WHEN t.voided_at IS NULL
+                    AND t.transaction_type = 'EXPENSE'
+                    AND t.transaction_date >= :rangeStart
+                    AND t.transaction_date <= :rangeEnd
+                   THEN t.amount_paise ELSE 0
+               END), 0) AS spent_paise
+        FROM budgets b
+        LEFT JOIN transactions t ON t.category_id = b.category_id
+        GROUP BY b.id
+        ORDER BY b.start_date DESC
+        """,
+    )
+    fun observeBudgetsWithSpent(
+        rangeStart: LocalDate,
+        rangeEnd: LocalDate,
+    ): Flow<List<BudgetWithSpentRow>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: BudgetEntity)
+}
+
+data class SavingsGoalWithAllocatedRow(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "target_paise") val targetPaise: Long,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
+    @ColumnInfo(name = "deadline") val deadline: LocalDate?,
+    @ColumnInfo(name = "status") val status: GoalStatus,
+    @ColumnInfo(name = "allocated_paise") val allocatedPaise: Long,
+)
+
+@Dao
+interface SavingsGoalDao {
+
+    @Query(
+        """
+        SELECT g.*,
+               COALESCE(SUM(a.amount_paise), 0) AS allocated_paise
+        FROM savings_goals g
+        LEFT JOIN goal_allocations a ON a.goal_id = g.id
+        GROUP BY g.id
+        ORDER BY g.title ASC
+        """,
+    )
+    fun observeGoalsWithAllocated(): Flow<List<SavingsGoalWithAllocatedRow>>
+
+    @Query("SELECT COALESCE(SUM(amount_paise), 0) FROM goal_allocations WHERE goal_id = :goalId")
+    suspend fun getAllocatedSum(goalId: String): Long
+
+    @Query("SELECT * FROM savings_goals WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SavingsGoalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGoal(goal: SavingsGoalEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAllocation(allocation: GoalAllocationEntity)
+}
+
+@Dao
+interface ImportBatchDao {
+
+    @Query("SELECT * FROM import_batches ORDER BY imported_at DESC")
+    fun observeAll(): Flow<List<ImportBatchEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(batch: ImportBatchEntity)
+}

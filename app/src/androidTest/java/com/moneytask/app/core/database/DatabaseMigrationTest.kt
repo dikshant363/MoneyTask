@@ -1,0 +1,202 @@
+package com.moneytask.app.core.database
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.moneytask.app.core.common.ClockProvider
+import com.moneytask.app.core.common.DefaultDispatcherProvider
+import com.moneytask.app.core.security.DatabaseKeyManager
+import com.moneytask.app.data.repository.RoomAccountRepository
+import com.moneytask.app.data.repository.RoomCategoryRepository
+import com.moneytask.app.domain.model.AccountType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(AndroidJUnit4::class)
+class DatabaseMigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        MoneyTaskDatabase::class.java,
+    )
+
+    @Test
+    fun createAndVerifySchemaVersion1() {
+        helper.createDatabase("test_schema_v1.db", 1).apply {
+            execSQL(
+                "INSERT INTO schema_metadata (meta_key, meta_value, updated_at_millis) VALUES ('bootstrap_version', '1', 100)",
+            )
+            close()
+        }
+    }
+
+    @Test
+    fun migrate1To2PreservesV1DataAndValidatesAllV2Tables() {
+        val dbName = "test_migration_1_to_2.db"
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO schema_metadata (meta_key, meta_value, updated_at_millis) VALUES ('bootstrap_version', '1', 12345)",
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            dbName,
+            2,
+            true,
+            DatabaseMigrations.MIGRATION_1_2,
+        )
+        migratedDb.query("SELECT meta_value, updated_at_millis FROM schema_metadata WHERE meta_key = 'bootstrap_version'").use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals("1", cursor.getString(0))
+            assertEquals(12345L, cursor.getLong(1))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun encryptedSqlCipherDatabasePersistsAcrossReopenAndMigratesCleanly() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val tempDbName = "test_encrypted_v2_reopen.db"
+        context.deleteDatabase(tempDbName)
+
+        // 1. Open encrypted v2 database, seed categories, and create an account with opening balance
+        val dbKey1 = keyManager.getOrCreateDatabasePassphrase()
+        val db1 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey1))
+            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .build()
+
+        val clock = object : ClockProvider {
+            override fun nowInstant(): Instant = Instant.ofEpochMilli(1_797_150_000_000L)
+            override fun today(): LocalDate = LocalDate.of(2026, 12, 13)
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+        }
+        val dispatchers = DefaultDispatcherProvider()
+
+        try {
+            val catRepo1 = RoomCategoryRepository(db1, clock, dispatchers)
+            val accRepo1 = RoomAccountRepository(db1, clock, dispatchers)
+            catRepo1.seedDefaultCategories()
+            catRepo1.seedDefaultCategories()
+            accRepo1.createAccount("HDFC Savings", AccountType.SAVINGS, openingAmountPaise = 2_500_000L)
+        } finally {
+            db1.close()
+        }
+
+        // 2. Simulate process recreation: fresh DatabaseKeyManager & MoneyTaskDatabase instance
+        val keyManager2 = DatabaseKeyManager(context)
+        val dbKey2 = keyManager2.getOrCreateDatabasePassphrase()
+        val db2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey2))
+            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .build()
+        try {
+            val categories = RoomCategoryRepository(db2, clock, dispatchers).observeActiveCategories().first()
+            val accounts = RoomAccountRepository(db2, clock, dispatchers).observeActiveAccounts().first()
+            assertEquals(18, categories.size)
+            assertEquals(1, accounts.size)
+            assertNotNull(accounts.firstOrNull { it.name == "HDFC Savings" })
+            assertEquals(2_500_000L, accounts.first().derivedBalancePaise)
+        } finally {
+            db2.close()
+            context.deleteDatabase(tempDbName)
+        }
+    }
+
+    @Test
+    fun encryptedSqlCipherV1DatabaseMigratesToV2AndOpensCleanly() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val tempDbName = "test_encrypted_migrate_1_2.db"
+        context.deleteDatabase(tempDbName)
+
+        // 1. Create an actual SQLCipher-encrypted v1 database directly via SupportOpenHelperFactory
+        val dbKey1 = keyManager.getOrCreateDatabasePassphrase()
+        val factory1 = SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey1)
+        val config = androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(tempDbName)
+            .callback(
+                object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `schema_metadata` (`meta_key` TEXT NOT NULL, `meta_value` TEXT NOT NULL, `updated_at_millis` INTEGER NOT NULL, PRIMARY KEY(`meta_key`))",
+                        )
+                        db.execSQL(
+                            "INSERT INTO `schema_metadata` (`meta_key`, `meta_value`, `updated_at_millis`) VALUES ('bootstrap_version', '1', 999)",
+                        )
+                    }
+
+                    override fun onUpgrade(
+                        db: androidx.sqlite.db.SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int,
+                    ) = Unit
+                },
+            )
+            .build()
+        factory1.create(config).use { helper ->
+            helper.writableDatabase.query("SELECT meta_value FROM schema_metadata WHERE meta_key = 'bootstrap_version'").use { c ->
+                assertEquals(true, c.moveToFirst())
+                assertEquals("1", c.getString(0))
+            }
+        }
+
+        // 2. Open with Room v2 + MIGRATION_1_2 + SQLCipher and verify v1 data & v2 schema work
+        val dbKey2 = keyManager.getOrCreateDatabasePassphrase()
+        val db2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey2))
+            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .build()
+        try {
+            val meta = db2.schemaMetadataDao().getByKey("bootstrap_version")
+            assertNotNull(meta)
+            assertEquals("1", meta?.metaValue)
+            assertEquals(999L, meta?.updatedAtMillis)
+        } finally {
+            db2.close()
+            context.deleteDatabase(tempDbName)
+        }
+    }
+
+    @Test
+    fun migrate2To3PreservesV2DataAndAddsVoidAuditColumns() {
+        val dbName = "test_migration_2_to_3.db"
+        helper.createDatabase(dbName, 2).apply {
+            execSQL(
+                "INSERT INTO `accounts` (`id`, `name`, `account_type`, `currency_code`, `created_at`, `updated_at`, `archived_at`) VALUES ('acc-1', 'HDFC', 'BANK', 'INR', 100, 100, NULL)",
+            )
+            execSQL(
+                "INSERT INTO `transactions` (`id`, `transaction_type`, `amount_paise`, `currency_code`, `account_id`, `from_account_id`, `to_account_id`, `category_id`, `payment_method`, `upi_reference`, `description`, `transaction_date`, `created_at`, `updated_at`, `voided_at`, `transfer_group_id`, `import_batch_id`) VALUES ('tx-1', 'OPENING_BALANCE', 50000, 'INR', 'acc-1', NULL, NULL, NULL, 'OTHER', NULL, 'Opening', '2026-12-13', 100, 100, NULL, NULL, NULL)",
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            dbName,
+            3,
+            true,
+            DatabaseMigrations.MIGRATION_2_3,
+        )
+        migratedDb.query(
+            "SELECT amount_paise, void_reason, replaced_by_transaction_id FROM transactions WHERE id = 'tx-1'",
+        ).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals(50000L, cursor.getLong(0))
+            assertEquals(true, cursor.isNull(1))
+            assertEquals(true, cursor.isNull(2))
+        }
+        migratedDb.close()
+    }
+}

@@ -1,0 +1,49 @@
+# MoneyTask — Test & Verification Plan (`TEST_PLAN.md`)
+
+**Rule:** No test suite or check is marked `PASS` unless executed after the latest relevant edit with verified output.
+
+---
+
+## 1. Unit Tests (`app/src/test`)
+- **Formatting & Paise Parsing:**
+  - Exact `BigDecimal` → `Long` paise conversion (`"125.50"` → `12550L`, `"0.01"` → `1L`, `"1000000"` → `100000000L`).
+  - Rejection of invalid inputs (`""`, `"12.345"`, `"-5"`, `"NaN"`, overflow beyond `Long.MAX_VALUE / 100`).
+  - Indian numbering formatter (`50000L` → `"₹500"`, `1250000L` → `"₹12,500"`, `12500000L` → `"₹1,25,000"`, `100000000L` → `"₹10,00,000"`).
+- **Ledger & Balance Accounting:**
+  - Derived account balance = `opening + income - expense + transfersIn - transfersOut` (excluding voided entries).
+  - Transfers do not change net worth, monthly income, or monthly expenses.
+  - Voiding a transaction excludes it from balance/report totals while preserving record history.
+- **Tasks, Partial Payments & Recurrence:**
+  - Partial `TaskPayment` sum transitions task `PENDING` → `PARTIALLY_PAID` → `PAID` only when `allocated >= expectedAmountPaise`.
+  - Duplicate `(taskId, transactionId)` link rejection.
+  - Voiding a linked payment reverts task status accurately.
+  - Idempotent recurrence generation across month-ends (Jan 31 → Feb 28/29), leap years, DST boundaries, and repeated invocations.
+- **Budgets & Goals:**
+  - Budget remaining/overspent calculation and rollover policies.
+  - Goal allocation earmarking without double-counting net worth.
+
+## 2. Room Database & Migration Tests (`app/src/test` w/ Robolectric & `app/src/androidTest`)
+- CRUD for all 10 entities.
+- Foreign-key `RESTRICT` and `CASCADE` behavior verification.
+- Atomic `@Transaction` rollback when transfer destination or task link fails mid-operation.
+- Schema export verification (`1.json` on disk) and schema v1 creation verification (`MigrationTestHelper.createDatabase(..., 1)`).
+- Version-to-version migration tests (`MigrationTestHelper.runMigrationsAndValidate` for `1 -> 2+`) begin in Phase 4 when the full ledger entities are introduced.
+- SQLCipher database open/re-open with Keystore-wrapped key surviving app restart.
+
+## 3. Integration Tests
+- End-to-end "Pay Bill" flow: task → pre-filled expense transaction → `TaskPayment` allocation → task status update.
+- CSV import preview, duplicate detection, invalid-row error reporting, and atomic rollback on forced error.
+- Encrypted backup export (`.mtbackup`), tampered-file / wrong-passphrase rejection, and verified restore with balance reconciliation.
+- Reminder scheduling (`WorkManager` / `AlarmManager`), edit rescheduling, completion cancellation, and boot reconciliation.
+
+## 4. Compose UI & Accessibility Tests (`app/src/androidTest`)
+- Bottom navigation across all 5 tabs (`Home`, `Tasks`, `Activity`, `Insights`, `More`) on compact `360dp` screen.
+- Numeric keypad transaction entry, edit, void, and transfer flows.
+- Task creation, completion, reschedule, and payment linking.
+- Search, account/category filters, dark/light mode rendering, empty/error states, and touch-target / `contentDescription` semantics checks.
+
+## 5. Security & Release Verification
+- Merged `AndroidManifest.xml` inspection: zero `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_SMS`, or broad storage permissions.
+- Gradle dependency report check: zero Firebase, telemetry, analytics, or advertising artifacts.
+- Source grep check: zero `Float`/`Double` monetary fields and zero sensitive `Log.*` statements.
+- `./gradlew lint`, `./gradlew testDebugUnitTest`, `./gradlew assembleDebug`, `./gradlew assembleRelease` (with signing check), and device/emulator offline installation check.
