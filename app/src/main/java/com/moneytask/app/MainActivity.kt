@@ -13,8 +13,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.core.common.MoneyTaskViewModelFactory
+import com.moneytask.app.core.notifications.TaskNotificationDisplayer
 import com.moneytask.app.feature.home.HomeViewModel
 import com.moneytask.app.navigation.MoneyTaskAppShell
+import com.moneytask.app.navigation.TopLevelDestination
 import com.moneytask.app.ui.theme.MoneyTaskTheme
 import com.moneytask.app.ui.theme.ThemeMode
 
@@ -23,6 +25,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as MoneyTaskApplication).appContainer
+        val startRoute = when (intent?.getStringExtra(TaskNotificationDisplayer.EXTRA_OPEN_ROUTE)) {
+            TopLevelDestination.TASKS.route -> TopLevelDestination.TASKS.route
+            else -> TopLevelDestination.HOME.route
+        }
 
         setContent {
             var themeMode by rememberSaveable { mutableStateOf(ThemeMode.SYSTEM) }
@@ -35,6 +41,7 @@ class MainActivity : ComponentActivity() {
                     is AppResult.Error -> result.message
                 }
                 homeViewModel.setStorageStatus(status)
+                container.reminderScheduler.triggerImmediateReconciliation()
             }
 
             MoneyTaskTheme(themeMode = themeMode) {
@@ -42,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     container = container,
                     themeMode = themeMode,
                     onSelectThemeMode = { themeMode = it },
+                    startDestinationRoute = startRoute,
                     homeViewModel = homeViewModel,
                 )
             }

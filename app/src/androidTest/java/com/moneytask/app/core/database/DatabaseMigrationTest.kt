@@ -75,7 +75,11 @@ class DatabaseMigrationTest {
         val dbKey1 = keyManager.getOrCreateDatabasePassphrase()
         val db1 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
             .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey1))
-            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .addMigrations(
+                DatabaseMigrations.MIGRATION_1_2,
+                DatabaseMigrations.MIGRATION_2_3,
+                DatabaseMigrations.MIGRATION_3_4,
+            )
             .build()
 
         val clock = object : ClockProvider {
@@ -100,7 +104,11 @@ class DatabaseMigrationTest {
         val dbKey2 = keyManager2.getOrCreateDatabasePassphrase()
         val db2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
             .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey2))
-            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .addMigrations(
+                DatabaseMigrations.MIGRATION_1_2,
+                DatabaseMigrations.MIGRATION_2_3,
+                DatabaseMigrations.MIGRATION_3_4,
+            )
             .build()
         try {
             val categories = RoomCategoryRepository(db2, clock, dispatchers).observeActiveCategories().first()
@@ -157,7 +165,11 @@ class DatabaseMigrationTest {
         val dbKey2 = keyManager.getOrCreateDatabasePassphrase()
         val db2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
             .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey2))
-            .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
+            .addMigrations(
+                DatabaseMigrations.MIGRATION_1_2,
+                DatabaseMigrations.MIGRATION_2_3,
+                DatabaseMigrations.MIGRATION_3_4,
+            )
             .build()
         try {
             val meta = db2.schemaMetadataDao().getByKey("bootstrap_version")
@@ -196,6 +208,45 @@ class DatabaseMigrationTest {
             assertEquals(50000L, cursor.getLong(0))
             assertEquals(true, cursor.isNull(1))
             assertEquals(true, cursor.isNull(2))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun migrate3To4PreservesV3TasksAndAddsReminderAndArchiveColumns() {
+        val dbName = "test_migration_3_to_4.db"
+        helper.createDatabase(dbName, 3).apply {
+            execSQL(
+                "INSERT INTO `recurring_rules` (`id`, `title`, `description`, `task_type`, `expected_amount_paise`, `currency_code`, `priority`, `default_category_id`, `frequency`, `interval`, `start_date`, `next_occurrence`, `end_date`, `timezone`, `enabled`) VALUES ('rule-1', 'Water Bill', '', 'BILL', 45000, 'INR', 'MEDIUM', NULL, 'MONTHLY', 1, 20000, 20030, NULL, 'Asia/Kolkata', 1)",
+            )
+            execSQL(
+                "INSERT INTO `money_tasks` (`id`, `title`, `description`, `task_type`, `expected_amount_paise`, `currency_code`, `due_date`, `reminder_at_millis`, `use_exact_alarm`, `priority`, `workflow_status`, `recurrence_rule_id`, `occurrence_key`, `default_category_id`, `completed_at`, `created_at`, `updated_at`) VALUES ('task-1', 'Electricity Bill', 'Monthly', 'BILL', 120000, 'INR', 20000, NULL, 0, 'HIGH', 'PENDING', 'rule-1', 'rule-1:20000', NULL, NULL, 100, 100)",
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            dbName,
+            4,
+            true,
+            DatabaseMigrations.MIGRATION_3_4,
+        )
+        migratedDb.query(
+            "SELECT title, expected_amount_paise, reminder_days_before, last_reminded_stage, archived_at FROM money_tasks WHERE id = 'task-1'",
+        ).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals("Electricity Bill", cursor.getString(0))
+            assertEquals(120000L, cursor.getLong(1))
+            assertEquals(true, cursor.isNull(2))
+            assertEquals(true, cursor.isNull(3))
+            assertEquals(true, cursor.isNull(4))
+        }
+        migratedDb.query(
+            "SELECT title, reminder_days_before FROM recurring_rules WHERE id = 'rule-1'",
+        ).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals("Water Bill", cursor.getString(0))
+            assertEquals(true, cursor.isNull(1))
         }
         migratedDb.close()
     }

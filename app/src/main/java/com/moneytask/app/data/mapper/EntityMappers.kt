@@ -3,6 +3,7 @@ package com.moneytask.app.data.mapper
 import com.moneytask.app.data.local.dao.AccountWithDerivedBalanceRow
 import com.moneytask.app.data.local.dao.BudgetWithSpentRow
 import com.moneytask.app.data.local.dao.SavingsGoalWithAllocatedRow
+import com.moneytask.app.data.local.dao.TaskPaymentDetailRow
 import com.moneytask.app.data.local.dao.TaskWithPaidRow
 import com.moneytask.app.data.local.entity.BudgetEntity
 import com.moneytask.app.data.local.entity.CategoryEntity
@@ -22,6 +23,8 @@ import com.moneytask.app.domain.model.MoneyTask
 import com.moneytask.app.domain.model.RecurringRule
 import com.moneytask.app.domain.model.SavingsGoal
 import com.moneytask.app.domain.model.TaskPayment
+import com.moneytask.app.domain.model.TaskPaymentDetail
+import com.moneytask.app.domain.model.TransactionType
 
 fun AccountWithDerivedBalanceRow.toDomain(): Account = Account(
     id = id,
@@ -75,13 +78,16 @@ fun TaskWithPaidRow.toDomain(): MoneyTask = MoneyTask(
     currencyCode = currencyCode,
     dueDate = dueDate,
     reminderAtMillis = reminderAtMillis,
+    reminderDaysBefore = reminderDaysBefore,
     useExactAlarm = useExactAlarm,
+    lastRemindedStage = lastRemindedStage,
     priority = priority,
     workflowStatus = workflowStatus,
     recurrenceRuleId = recurrenceRuleId,
     occurrenceKey = occurrenceKey,
     defaultCategoryId = defaultCategoryId,
     completedAtMillis = completedAt,
+    archivedAtMillis = archivedAt,
     createdAtMillis = createdAt,
     updatedAtMillis = updatedAt,
     paidAmountPaise = paidAmountPaise,
@@ -93,6 +99,47 @@ fun TaskPaymentEntity.toDomain(): TaskPayment = TaskPayment(
     transactionId = transactionId,
     allocatedAmountPaise = allocatedAmountPaise,
     createdAtMillis = createdAt,
+)
+
+fun TaskPaymentDetailRow.toDomain(): TaskPaymentDetail {
+    val summary = when (transactionType) {
+        TransactionType.TRANSFER -> "${fromAccountName ?: "Source"} → ${toAccountName ?: "Savings"}"
+        else -> accountName ?: "Account"
+    }
+    return TaskPaymentDetail(
+        paymentId = paymentId,
+        taskId = taskId,
+        transactionId = transactionId,
+        allocatedAmountPaise = allocatedAmountPaise,
+        transactionType = transactionType,
+        accountSummary = summary,
+        paymentMethod = paymentMethod,
+        upiReference = upiReference,
+        description = description,
+        transactionDate = transactionDate,
+        createdAtMillis = createdAt,
+        voidedAtMillis = voidedAt,
+        voidReason = voidReason,
+    )
+}
+
+fun RecurringRuleEntity.toDomain(): RecurringRule = RecurringRule(
+    id = id,
+    title = title,
+    description = description,
+    taskType = taskType,
+    expectedAmountPaise = expectedAmountPaise,
+    currencyCode = currencyCode,
+    priority = priority,
+    defaultCategoryId = defaultCategoryId,
+    frequency = frequency,
+    interval = interval,
+    startDate = startDate,
+    nextOccurrence = nextOccurrence,
+    endDate = endDate,
+    timezone = timezone,
+    enabled = enabled,
+    reminderDaysBefore = reminderDaysBefore,
 )
 
 fun RecurringRule.toEntity(): RecurringRuleEntity = RecurringRuleEntity(
@@ -111,6 +158,7 @@ fun RecurringRule.toEntity(): RecurringRuleEntity = RecurringRuleEntity(
     endDate = endDate,
     timezone = timezone,
     enabled = enabled,
+    reminderDaysBefore = reminderDaysBefore,
 )
 
 fun BudgetWithSpentRow.toDomain(): Budget = Budget(

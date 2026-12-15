@@ -1,5 +1,6 @@
 package com.moneytask.app.feature.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AssistChip
@@ -29,12 +32,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.moneytask.app.core.formatting.InrFormatter
 import com.moneytask.app.domain.model.TransactionType
 import com.moneytask.app.feature.transactions.EditorTransactionMode
 import com.moneytask.app.ui.components.EmptyStateView
@@ -43,23 +48,28 @@ import com.moneytask.app.ui.components.LoadingStateView
 import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.components.MoneyTaskCard
 import com.moneytask.app.ui.components.MoneyTaskTopBar
+import com.moneytask.app.ui.components.PrimaryTopBarAddButton
 import com.moneytask.app.ui.components.SectionHeader
 import com.moneytask.app.ui.components.StatusBadge
 import com.moneytask.app.ui.theme.MoneyAmountTextStyles
 import com.moneytask.app.ui.theme.MoneyTaskThemeTokens
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     onToggleBalanceVisibility: () -> Unit,
+    onOpenQuickAdd: () -> Unit,
     onOpenTransactionEditor: (EditorTransactionMode) -> Unit,
+    onNavigateToTasks: () -> Unit,
     onNavigateToActivity: () -> Unit,
     onNavigateToAccounts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = MoneyTaskThemeTokens.spacing
     val semantic = MoneyTaskThemeTokens.semantic
+    val dateFmt = remember { DateTimeFormatter.ofPattern("dd MMM") }
 
     Column(modifier = modifier.fillMaxSize()) {
         MoneyTaskTopBar(
@@ -77,6 +87,10 @@ fun HomeScreen(
                         contentDescription = null,
                     )
                 }
+                PrimaryTopBarAddButton(
+                    contentDescription = "Add transaction or money task",
+                    onClick = onOpenQuickAdd,
+                )
             },
         )
 
@@ -86,7 +100,7 @@ fun HomeScreen(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
                 top = spacing.sm,
-                bottom = 104.dp,
+                bottom = spacing.xxl,
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.sectionGap),
         ) {
@@ -141,6 +155,133 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null) },
                                 label = { Text("Accounts") },
                             )
+                        }
+                    }
+
+                    item {
+                        SectionHeader(
+                            title = "Obligations & Tasks",
+                            actionLabel = "All tasks",
+                            onActionClick = onNavigateToTasks,
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        val combinedObligations = (state.overdueTasks + state.upcomingTasks).take(4)
+                        if (combinedObligations.isEmpty() && state.recentlyCompletedTasks.isEmpty() && state.unpaidObligationsTotalPaise == 0L) {
+                            EmptyStateView(
+                                icon = Icons.Outlined.TaskAlt,
+                                title = "No upcoming obligations",
+                                description = "Bills, payment reminders, and savings tasks appear here.",
+                                actionLabel = "Open tasks",
+                                onActionClick = onNavigateToTasks,
+                            )
+                        } else {
+                            MoneyTaskCard(modifier = Modifier.clickable(onClick = onNavigateToTasks)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Pending unpaid total",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        MoneyAmountText(
+                                            amountPaise = state.unpaidObligationsTotalPaise,
+                                            style = MoneyAmountTextStyles.summaryMetric,
+                                            isMasked = state.isBalanceHidden,
+                                            semanticLabelPrefix = "Pending unpaid obligations",
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "${state.overdueTasks.size} overdue · ${state.upcomingTasks.size} upcoming",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (state.overdueTasks.isNotEmpty()) semantic.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = "${state.partiallyPaidCount} partially paid",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(spacing.xs))
+                                Text(
+                                    text = state.obligationsPeriodLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                if (combinedObligations.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(spacing.md))
+                                    combinedObligations.forEachIndexed { idx, task ->
+                                        val isOverdue = state.overdueTasks.any { it.id == task.id }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(task.title, style = MaterialTheme.typography.titleSmall)
+                                                Text(
+                                                    text = buildString {
+                                                        append(if (isOverdue) "Overdue · " else "Due ")
+                                                        append(task.dueDate.format(dateFmt))
+                                                        append(" · ")
+                                                        append(task.paymentStatus.name.replace('_', ' '))
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (isOverdue) semantic.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            if (task.isMonetary) {
+                                                MoneyAmountText(
+                                                    amountPaise = task.remainingAmountPaise,
+                                                    style = MoneyAmountTextStyles.listRow,
+                                                    isMasked = state.isBalanceHidden,
+                                                )
+                                            }
+                                        }
+                                        if (idx < combinedObligations.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(vertical = spacing.xs),
+                                                color = MaterialTheme.colorScheme.outlineVariant,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (state.recentlyCompletedTasks.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(spacing.md))
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Spacer(modifier = Modifier.height(spacing.sm))
+                                    Text(
+                                        text = "Recently completed",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    state.recentlyCompletedTasks.forEach { done ->
+                                        Row(
+                                            modifier = Modifier.padding(top = spacing.xs),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Text(
+                                                text = "${done.title} (${done.paymentStatus.name.replace('_', ' ')})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 

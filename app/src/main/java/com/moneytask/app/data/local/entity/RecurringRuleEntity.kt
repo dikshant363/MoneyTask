@@ -57,4 +57,6 @@ data class RecurringRuleEntity(
     val timezone: String,
     @ColumnInfo(name = "enabled", defaultValue = "1")
     val enabled: Boolean = true,
+    @ColumnInfo(name = "reminder_days_before")
+    val reminderDaysBefore: Int? = null,
 )

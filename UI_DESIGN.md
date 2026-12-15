@@ -48,21 +48,21 @@
 
 ---
 
-## 3. Navigation & Screen Inventory (Updated through Phase 5)
-- **Bottom Navigation (`MoneyTaskBottomBar`):** `Home`, `Tasks`, `Activity`, `Insights`, `More` (`launchSingleTop = true`, `restoreState = true`, `popUpTo(startDestination) { saveState = true }`). Bottom bar and Quick-Add FAB show only on top-level tabs.
-- **Prominent Quick-Add FAB:** Opens `QuickAddSheet` routing `Add Expense`, `Add Income`, and `Transfer Between Accounts` directly to `TransactionEditorScreen`; `New Money Task` remains scheduled for Phase 6.
-- **Live Phase 5 Screens & Components:**
-  1. `HomeScreen` + `HomeViewModel` (ledger-derived Net Worth across active accounts, eye mask toggle, explicitly labeled current-month Income/Expense summary excluding transfers & opening balances, quick action chips, live active accounts list, recent 5 ledger entries, Phase 2–5 SQLCipher storage status card). Known layout note (`T-304`): when `Recent activity` lands near the bottom-right at unscrolled `y = 0`, the floating FAB overlaps its trailing edge until scrolled.
-  2. `ActivityScreen` + `ActivityViewModel` (live Room ledger grouped by date, active search by note/UPI reference, type chips, filter bottom sheet w/ date presets, `DateRangePicker`, account/category chips, and `Include voided entries` toggle, transaction detail bottom sheet with auditable `Edit` & `Void` confirmation dialog).
-  3. `TransactionEditorScreen` + `TransactionEditorViewModel` + `NumericAmountKeypad` (`Expense`/`Income`/`Transfer` mode switcher, paise keypad enforcing `<= 2` decimal places, account/from→to selectors, category chips, `PaymentMethod` & manual UPI reference field, `DatePickerDialog`, auditable edit replacement banner).
-  4. `AccountsScreen`, `AccountDetailScreen`, `AccountsViewModel`, `AccountDetailViewModel` (derived ledger balances, opening balance/liability creation, metadata edit, archive/unarchive, usage-guarded delete, per-account ledger history).
-  5. `CategoriesScreen` + `CategoriesViewModel` (Income/Expense segmented filter, India-seeded default badge + record usage count, create/edit/archive/restore, usage-guarded delete).
+## 3. Navigation & Screen Inventory (Updated through Phase 6)
+- **Bottom Navigation (`MoneyTaskBottomBar`):** `Home`, `Tasks`, `Activity`, `Insights`, `More` (`launchSingleTop = true`, `restoreState = true`, `popUpTo(startDestination) { saveState = true }`).
+- **Top-Bar Primary Quick-Add (`PrimaryTopBarAddButton`):** Placed directly in `MoneyTaskTopBar` on top-level tabs, `AccountsScreen`, and `CategoriesScreen` (replacing the bottom-right overlay FAB to resolve `T-304` list/row overlap). Opens `QuickAddSheet` routing `Add Expense`, `Add Income`, `Transfer Between Accounts`, and `New Money Task`.
+- **Live Phase 5–6 Screens & Components:**
+  1. `HomeScreen` + `HomeViewModel` (ledger-derived Net Worth across active accounts, eye mask toggle, explicitly labeled current-month Income/Expense totals excluding transfers & opening balances, real `Obligations & Tasks` summary card showing overdue/upcoming unpaid totals and due items while excluding goal allocations, quick action chips, live active accounts list, recent 5 ledger entries, storage status card).
+  2. `TasksScreen` + `TasksViewModel` + `TaskPaymentSheet` (live Room-backed `Pending`, `Overdue`, `Today`, `Upcoming`, `Completed`, `All`, `Archived` filters; search; API 33+ notification permission banner with settings/grant actions and graceful denial fallback; visually distinct `Completed` workflow status vs `Unpaid`/`Partially paid`/`Paid`/`No payment` badges; expandable `TaskDetailSheet` showing expected/paid/remaining breakdown, linked payment transaction audit history + Void Payment confirmation, Edit, Complete/Reopen, Cancel, Archive/Unarchive; `RecurringRulesSheet` with pause/resume, delete keeping history, and idempotent `Check Due Now`).
+  3. `TaskEditorScreen` + `TaskEditorViewModel` (title, notes, `TaskType` selector, `Expected amount (₹)` validated via `PaiseParser`, default expense category, `Today`/`Tomorrow`/`+7 days`/`DatePickerDialog` due date, priority, `ReminderOffset` WorkManager schedule selector with honest deferability copy, recurring `Daily`/`Weekly`/`Monthly`/`Yearly` + interval + optional end date).
+  4. `ActivityScreen` + `ActivityViewModel` (live Room ledger grouped by date, search by note/UPI ref, type chips, filter bottom sheet w/ clickable `Include voided entries` row, detail sheet w/ `Edit` & `Void`, linked-task edit guard).
+  5. `TransactionEditorScreen` + `TransactionEditorViewModel` + `NumericAmountKeypad`.
+  6. `AccountsScreen`, `AccountDetailScreen`, `CategoriesScreen`.
+  7. `MoreScreen` + `MorePreferencesViewModel` (Theme mode + live `Task Reminders & Privacy` DataStore switches: `Bill & obligation reminders`, `Overdue alerts`, `Hide amounts in notifications`; routes `Accounts` & `Categories` live, with `Budgets`..`About` pending Phases 7–11).
 - **Phase 3 Shells Remaining:**
-  6. `TasksScreen` + `TasksViewModel` (Phase 6).
-  7. `InsightsScreen` + `InsightsViewModel` (Phase 7).
-  8. `MoreScreen` (routes `Accounts` & `Categories` to live Phase 5 screens; `Budgets`, `Savings goals`, `Financial calendar`, `Backup and restore`, `Security and app lock`, `Settings`, `About` remain on `MoreDetailPlaceholderScreen` pending Phases 7–11).
+  8. `InsightsScreen` + `InsightsViewModel` (Phase 7).
 
 ---
 
-## 4. Launcher Icon Resources
-- Adaptive icon resources (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`) pairing vector emerald gradient `drawable/ic_launcher_background.xml` with safe-zone-padded `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png` derived from the approved MoneyTask icon artwork (outer white border removed), plus legacy `ic_launcher.png` / `ic_launcher_round.png` and vector fallback `drawable/ic_moneytask_launcher.xml`.
+## 4. Launcher Icon & Notification Icon Resources
+- Adaptive icon resources (`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`) pairing vector emerald gradient `drawable-v24/ic_launcher_background.xml` with safe-zone-padded `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png` and `<monochrome>` `drawable/ic_launcher_monochrome.xml`, plus legacy `ic_launcher.png`/`ic_launcher_round.png` and monochrome notification silhouette `drawable/ic_notification_moneytask.xml`.

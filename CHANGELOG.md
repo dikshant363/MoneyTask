@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] — Phase 6: Task & Notification Engine (2026-12-15)
+### Added & Changed
+- Upgraded Room schema to version 4 (`4.json`) via non-destructive `DatabaseMigrations.MIGRATION_3_4`, adding `archived_at` (with `index_money_tasks_archived_at`), `reminder_days_before`, and `last_reminded_stage` on `money_tasks`, plus `reminder_days_before` on `recurring_rules`.
+- Implemented full MoneyTask obligation lifecycle (`PENDING`, `COMPLETED`, `CANCELLED`, reopen, archive/unarchive) decoupled from payment status (`NOT_APPLICABLE`, `UNPAID`, `PARTIALLY_PAID`, `PAID`) and atomic `TaskPayment` ledger integration (`EXPENSE` for payable obligations, `TRANSFER` for `SAVINGS` goals, overpayment/duplicate/linked-edit rejection, and payment voiding with remaining-balance reconciliation).
+- Fixed `RecurrenceCalculator` month/year anchor preservation (preventing Jan 31 → Feb 28/29 → Mar 28 drift) and implemented idempotent recurring occurrence materialization (`UNIQUE(occurrence_key)`), rule pause/resume, and rule deletion preserving historical tasks.
+- Implemented deferrable local `WorkManager` reminder engine (`TaskReminderEvaluator`, `TaskNotificationDisplayer`, `WorkManagerTaskReminderScheduler`, `TaskReminderWorker`, `TaskBootAndUpdateReceiver` for `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`), DataStore `ReminderPreferencesStore` (lock-screen privacy masking enabled by default), API 33+ `POST_NOTIFICATIONS` permission handling, and `MoreScreen` Reminder & Privacy toggles.
+- Built live `TasksScreen`, `TaskEditorScreen`, `TaskPaymentSheet`, `TaskDetailSheet`, `RecurringRulesSheet`, and wired live `Obligations & Tasks` summaries onto `HomeScreen`.
+- Resolved `T-304` by replacing the bottom-right overlay FAB with `PrimaryTopBarAddButton` in `MoneyTaskTopBar`, and addressed 26 of 34 `T-305` lint warnings (added adaptive `<monochrome>` icon, `ic_notification_moneytask`, `drawable-v24`, `Modifier` parameter fixes).
+- Verified Phase 6 with 38 JVM unit tests (`testDebugUnitTest`), 10 connected Android tests (`connectedDebugAndroidTest` on `arf_api34`), `lintDebug` (0 errors, 8 intentional dependency version warnings), `assembleDebug` (`32 MB` APK), live `MY_PACKAGE_REPLACED` + actual `adb reboot` cold-boot `BOOT_COMPLETED` reconciliation (`TaskBootAndUpdateReceiver` -> `TaskReminderWorker` `SUCCESS`, zero duplicate/stale reminders across active/completed/cancelled/archived/rescheduled tasks, zero sensitive log entries), and 12 emulator screenshots (`p6_01`–`p6_12`).
+
 ## [Unreleased] — Phase 5: Financial Engine & Core Ledger UI (2026-12-13)
 ### Added
 - Upgraded Room schema to version 3 (`3.json`) via non-destructive `DatabaseMigrations.MIGRATION_2_3`, adding `void_reason`, `replaced_by_transaction_id`, and `index_transactions_replaced_by_transaction_id` on `transactions` for immutable audit history across transaction edits and voids.

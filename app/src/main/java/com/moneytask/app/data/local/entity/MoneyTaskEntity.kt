@@ -31,6 +31,7 @@ import java.time.LocalDate
         Index(value = ["recurrence_rule_id"]),
         Index(value = ["default_category_id"]),
         Index(value = ["occurrence_key"], unique = true),
+        Index(value = ["archived_at"]),
     ],
 )
 data class MoneyTaskEntity(
@@ -51,8 +52,12 @@ data class MoneyTaskEntity(
     val dueDate: LocalDate,
     @ColumnInfo(name = "reminder_at_millis")
     val reminderAtMillis: Long? = null,
+    @ColumnInfo(name = "reminder_days_before")
+    val reminderDaysBefore: Int? = null,
     @ColumnInfo(name = "use_exact_alarm", defaultValue = "0")
     val useExactAlarm: Boolean = false,
+    @ColumnInfo(name = "last_reminded_stage")
+    val lastRemindedStage: String? = null,
     @ColumnInfo(name = "priority", defaultValue = "'MEDIUM'")
     val priority: TaskPriority = TaskPriority.MEDIUM,
     @ColumnInfo(name = "workflow_status", defaultValue = "'PENDING'")
@@ -65,6 +70,8 @@ data class MoneyTaskEntity(
     val defaultCategoryId: String? = null,
     @ColumnInfo(name = "completed_at")
     val completedAt: Long? = null,
+    @ColumnInfo(name = "archived_at")
+    val archivedAt: Long? = null,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
     @ColumnInfo(name = "updated_at")

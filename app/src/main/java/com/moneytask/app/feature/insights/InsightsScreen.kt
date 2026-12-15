@@ -36,6 +36,7 @@ import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.components.MoneyTaskCard
 import com.moneytask.app.ui.components.MoneyTaskTopBar
 import com.moneytask.app.ui.components.PreviewStateModeBar
+import com.moneytask.app.ui.components.PrimaryTopBarAddButton
 import com.moneytask.app.ui.components.SectionHeader
 import com.moneytask.app.ui.components.UiShellStateMode
 import com.moneytask.app.ui.theme.MoneyAmountTextStyles
@@ -48,6 +49,7 @@ fun InsightsScreen(
     onSelectMode: (UiShellStateMode) -> Unit,
     onSelectPeriod: (InsightsPeriodPreview) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenQuickAdd: () -> Unit = {},
 ) {
     val spacing = MoneyTaskThemeTokens.spacing
     val semantic = MoneyTaskThemeTokens.semantic
@@ -56,6 +58,12 @@ fun InsightsScreen(
         MoneyTaskTopBar(
             title = "Insights",
             subtitle = "Cashflow & category overview",
+            actions = {
+                PrimaryTopBarAddButton(
+                    contentDescription = "Add transaction or money task",
+                    onClick = onOpenQuickAdd,
+                )
+            },
         )
 
         LazyColumn(
@@ -64,7 +72,7 @@ fun InsightsScreen(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
                 top = spacing.sm,
-                bottom = 96.dp,
+                bottom = spacing.xxl,
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {

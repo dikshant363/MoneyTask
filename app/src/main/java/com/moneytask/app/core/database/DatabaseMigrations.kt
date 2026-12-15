@@ -126,4 +126,16 @@ object DatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `money_tasks` ADD COLUMN `reminder_days_before` INTEGER")
+            db.execSQL("ALTER TABLE `money_tasks` ADD COLUMN `last_reminded_stage` TEXT")
+            db.execSQL("ALTER TABLE `money_tasks` ADD COLUMN `archived_at` INTEGER")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_money_tasks_archived_at` ON `money_tasks` (`archived_at`)",
+            )
+            db.execSQL("ALTER TABLE `recurring_rules` ADD COLUMN `reminder_days_before` INTEGER")
+        }
+    }
 }

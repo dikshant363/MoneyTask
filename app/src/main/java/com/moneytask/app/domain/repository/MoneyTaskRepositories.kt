@@ -14,6 +14,7 @@ import com.moneytask.app.domain.model.PaymentMethod
 import com.moneytask.app.domain.model.RecurringRule
 import com.moneytask.app.domain.model.SavingsGoal
 import com.moneytask.app.domain.model.TaskPayment
+import com.moneytask.app.domain.model.TaskPaymentDetail
 import com.moneytask.app.domain.model.TaskPriority
 import com.moneytask.app.domain.model.TaskType
 import com.moneytask.app.domain.model.TransactionType
@@ -130,7 +131,10 @@ interface LedgerRepository {
 }
 
 interface TaskRepository {
-    fun observeTasks(): Flow<List<MoneyTask>>
+    fun observeTasks(includeArchived: Boolean = false): Flow<List<MoneyTask>>
+    fun observeTaskPayments(taskId: String): Flow<List<TaskPaymentDetail>>
+    fun observeRecurringRules(): Flow<List<RecurringRule>>
+
     suspend fun createTask(
         title: String,
         description: String = "",
@@ -141,9 +145,26 @@ interface TaskRepository {
         defaultCategoryId: String? = null,
         reminderAtMillis: Long? = null,
         useExactAlarm: Boolean = false,
+        reminderDaysBefore: Int? = null,
+    ): AppResult<MoneyTask>
+
+    suspend fun updateTask(
+        taskId: String,
+        title: String,
+        description: String = "",
+        taskType: TaskType,
+        expectedAmountPaise: Long? = null,
+        dueDate: LocalDate,
+        priority: TaskPriority = TaskPriority.MEDIUM,
+        defaultCategoryId: String? = null,
+        reminderDaysBefore: Int? = null,
+        useExactAlarm: Boolean = false,
     ): AppResult<MoneyTask>
 
     suspend fun setTaskCompleted(taskId: String, completed: Boolean): AppResult<Unit>
+    suspend fun cancelTask(taskId: String): AppResult<Unit>
+    suspend fun reopenTask(taskId: String): AppResult<Unit>
+    suspend fun setTaskArchived(taskId: String, archived: Boolean): AppResult<Unit>
 
     suspend fun recordTaskPayment(
         taskId: String,
@@ -154,10 +175,21 @@ interface TaskRepository {
         description: String = "",
         paymentMethod: PaymentMethod = PaymentMethod.UPI,
         upiReference: String? = null,
+        toAccountId: String? = null,
     ): AppResult<TaskPayment>
 
+    suspend fun voidLinkedPaymentTransaction(
+        transactionId: String,
+        reason: String = "Voided task payment",
+    ): AppResult<Unit>
+
     suspend fun saveRecurringRule(rule: RecurringRule): AppResult<Unit>
-    suspend fun materializeDueRecurringTasks(upToDate: LocalDate): AppResult<Int>
+    suspend fun setRecurringRuleEnabled(ruleId: String, enabled: Boolean): AppResult<Unit>
+    suspend fun deleteRecurringRule(ruleId: String): AppResult<Unit>
+    suspend fun materializeDueRecurringTasks(upToDate: LocalDate? = null): AppResult<Int>
+
+    suspend fun getPendingActiveTasksForReminders(): List<MoneyTask>
+    suspend fun markReminderStage(taskId: String, stage: String): AppResult<Unit>
 }
 
 interface BudgetRepository {

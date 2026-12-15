@@ -43,12 +43,12 @@ import com.moneytask.app.ui.theme.MoneyTaskThemeTokens
 fun QuickAddSheet(
     onDismiss: () -> Unit,
     onSelectTransactionMode: (EditorTransactionMode) -> Unit,
+    onSelectNewTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val spacing = MoneyTaskThemeTokens.spacing
     val semantic = MoneyTaskThemeTokens.semantic
-    var selectedNotice by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -70,7 +70,7 @@ fun QuickAddSheet(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = "Record income, expenses, or transfers locally. Tasks unlock in Phase 6.",
+                text = "Record income, expenses, transfers, or financial obligations locally.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -112,27 +112,14 @@ fun QuickAddSheet(
             QuickAddOptionRow(
                 icon = Icons.Outlined.AddTask,
                 title = "New Money Task",
-                subtitle = "Create a bill, payment obligation, or review task (Phase 6)",
+                subtitle = "Create a bill, payment obligation, savings or review task",
                 tint = MaterialTheme.colorScheme.primary,
                 tintContainer = MaterialTheme.colorScheme.primaryContainer,
-                onClick = { selectedNotice = "Money Task creation will be enabled in Phase 6." },
+                onClick = {
+                    onDismiss()
+                    onSelectNewTask()
+                },
             )
-
-            if (selectedNotice != null) {
-                Spacer(modifier = Modifier.height(spacing.xs))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = selectedNotice!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(spacing.md),
-                    )
-                }
-            }
         }
     }
 }

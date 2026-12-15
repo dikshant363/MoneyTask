@@ -67,6 +67,7 @@ import com.moneytask.app.ui.components.LoadingStateView
 import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.components.MoneyTaskCard
 import com.moneytask.app.ui.components.MoneyTaskTopBar
+import com.moneytask.app.ui.components.PrimaryTopBarAddButton
 import com.moneytask.app.ui.components.SectionHeader
 import com.moneytask.app.ui.components.StatusBadge
 import com.moneytask.app.ui.theme.MoneyAmountTextStyles
@@ -115,6 +116,10 @@ fun ActivityScreen(
                 ) {
                     Icon(Icons.Outlined.FilterList, contentDescription = null)
                 }
+                PrimaryTopBarAddButton(
+                    contentDescription = "Add transaction or money task",
+                    onClick = onOpenQuickAdd,
+                )
             },
         )
 
@@ -124,7 +129,7 @@ fun ActivityScreen(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
                 top = spacing.sm,
-                bottom = 104.dp,
+                bottom = spacing.xxl,
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
@@ -413,7 +418,9 @@ fun ActivityScreen(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSetIncludeVoided(!state.includeVoided) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {

@@ -42,8 +42,8 @@
 | T-404 | Implement `MIGRATION_1_2` and verify v1→v2 migration, SQLCipher upgrade, foreign keys, & constraints | P0 | T-402, T-403 | `MigrationTestHelper.runMigrationsAndValidate` (1→2) & encrypted v1→v2 upgrade pass | VERIFIED | `DatabaseMigrationTest` (4/4) PASS on `arf_api34`; `lintDebug` (0 errors); 27 unit tests PASS |
 
 ### Tracked Non-Blocking UI / Lint Items (Deferred from Phase 3)
-- `T-304` Adjust `HomeScreen` / `ActivityScreen` unscrolled bottom-right row overlap with floating `+` FAB (`NOT_STARTED`, observed in Phase 5 emulator screenshots on `HomeScreen` `Recent activity` trailing edge and `ActivityScreen` bottom visible row before scroll; scheduled for Phase 6/UI polish)
-- `T-305` Address minor lint warnings (`MonochromeLauncherIcon`, `ModifierParameter`, `UnusedResources`, Gradle dependency/AGP hints; 34 warnings total in `lintDebug`) (`NOT_STARTED`, scheduled for Phase 9/11 polish)
+- `T-304` Adjust `HomeScreen` / `ActivityScreen` unscrolled bottom-right row overlap with floating `+` FAB (`VERIFIED`, Phase 6 replaced the bottom-right overlay FAB across top-level tabs, `AccountsScreen`, and `CategoriesScreen` with `PrimaryTopBarAddButton` in `MoneyTaskTopBar`; visually verified zero overlap on `Home`, `Tasks`, and `Activity` emulator screenshots)
+- `T-305` Address minor lint warnings (`MonochromeLauncherIcon`, `ModifierParameter`, `UnusedResources`, Gradle dependency/AGP hints; reduced from 34 to 8 in `lintDebug`) (`IN_PROGRESS`, Phase 6 resolved all 26 code/icon/manifest/resource warnings; 8 intentional Gradle/AGP version update hints remain deferred per Phase 6 dependency stability policy until Phase 11)
 
 ## Phase 5 — Financial Engine (Accounts, Transactions, Categories, Transfers)
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
@@ -55,10 +55,10 @@
 ## Phase 6 — Task & Notification Engine
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
 |---|---|---|---|---|---|---|
-| T-601 | Implement `MoneyTask` CRUD, `TaskPayment` partial-payment allocation & status derivation | P0 | T-501 | Task stays `PARTIALLY_PAID` until linked non-void transactions reach expected paise | NOT_STARTED | — |
-| T-602 | Implement idempotent `RecurringRule` generator (month-end & timezone/DST safe) | P1 | T-601 | Duplicate occurrences prevented via `occurrenceKey`; tests cover Jan 31/leap years/DST | NOT_STARTED | — |
-| T-603 | Implement Notification channels, `WorkManager`, justified `AlarmManager`, & boot reconciliation | P0 | T-601 | Reminders cancel on complete/delete, reconcile on reboot, never auto-post money | NOT_STARTED | — |
-| T-604 | Build `Tasks` screen (`Overdue`, `Today`, `Upcoming`, `Completed`) & `Home` Dashboard | P0 | T-503, T-601, T-603 | Dashboard totals match Room queries; "Pay" links transaction to task | NOT_STARTED | — |
+| T-601 | Implement `MoneyTask` CRUD, `TaskPayment` partial-payment allocation & status derivation | P0 | T-501 | Task stays `PARTIALLY_PAID` until linked non-void transactions reach expected paise | VERIFIED | `TaskLifecycleAndPaymentTest`, `MoneyTaskUiShellTest`, emulator partial/full/void walkthrough |
+| T-602 | Implement idempotent `RecurringRule` generator (month-end & timezone/DST safe) | P1 | T-601 | Duplicate occurrences prevented via `occurrenceKey`; tests cover Jan 31/leap years/DST | VERIFIED | `RecurrenceAndNotificationTest`, anchor-preserving `RecurrenceCalculator`, double `Check Due Now` check |
+| T-603 | Implement Notification channels, `WorkManager` local reminders, & boot/update reconciliation | P0 | T-601 | Reminders cancel on complete/delete, reconcile on reboot, never auto-post money | VERIFIED | `RecurrenceAndNotificationTest` (`WorkManager`, 3/3), live `NotificationRecord` + shade screenshot, `MY_PACKAGE_REPLACED` + real emulator `adb reboot` (`BOOT_COMPLETED` → `TaskBootAndUpdateReceiver` → `TaskReminderWorker` `SUCCESS`; 0 duplicate/stale notifications for completed/cancelled/archived/rescheduled tasks) |
+| T-604 | Build `Tasks` screen (`Overdue`, `Today`, `Upcoming`, `Completed`) & `Home` Dashboard | P0 | T-503, T-601, T-603 | Dashboard totals match Room queries; "Pay" links transaction to task | VERIFIED | `TasksScreen`, `TaskEditorScreen`, `TaskPaymentSheet`, `HomeViewModelTest`, `TasksViewModelTest`, emulator screenshots |
 
 ## Phase 7 — Financial Management (Budgets, Goals, Calendar, Insights)
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |

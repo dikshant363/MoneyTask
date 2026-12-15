@@ -52,6 +52,7 @@ import com.moneytask.app.ui.components.ErrorStateView
 import com.moneytask.app.ui.components.LoadingStateView
 import com.moneytask.app.ui.components.MoneyTaskCard
 import com.moneytask.app.ui.components.MoneyTaskTopBar
+import com.moneytask.app.ui.components.PrimaryTopBarAddButton
 import com.moneytask.app.ui.components.StatusBadge
 import com.moneytask.app.ui.theme.MoneyTaskThemeTokens
 
@@ -85,17 +86,13 @@ fun CategoriesScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
+                actions = {
+                    PrimaryTopBarAddButton(
+                        contentDescription = "Add category",
+                        onClick = { editingDraft = CategoryFormDraft(categoryType = state.selectedType) },
+                    )
+                },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { editingDraft = CategoryFormDraft(categoryType = state.selectedType) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.semantics { contentDescription = "Add category" },
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
-            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -106,7 +103,7 @@ fun CategoriesScreen(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
                 top = spacing.sm,
-                bottom = 96.dp,
+                bottom = spacing.xxl,
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {

@@ -7,10 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -20,8 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -47,8 +41,11 @@ import com.moneytask.app.feature.home.HomeViewModel
 import com.moneytask.app.feature.insights.InsightsScreen
 import com.moneytask.app.feature.insights.InsightsViewModel
 import com.moneytask.app.feature.more.MoreDetailPlaceholderScreen
+import com.moneytask.app.feature.more.MorePreferencesViewModel
 import com.moneytask.app.feature.more.MoreScreen
 import com.moneytask.app.feature.more.MoreSection
+import com.moneytask.app.feature.tasks.TaskEditorScreen
+import com.moneytask.app.feature.tasks.TaskEditorViewModel
 import com.moneytask.app.feature.tasks.TasksScreen
 import com.moneytask.app.feature.tasks.TasksViewModel
 import com.moneytask.app.feature.transactions.EditorTransactionMode
@@ -62,17 +59,19 @@ fun MoneyTaskAppShell(
     container: AppContainer,
     themeMode: ThemeMode,
     onSelectThemeMode: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+    startDestinationRoute: String = TopLevelDestination.HOME.route,
     homeViewModel: HomeViewModel? = null,
-    tasksViewModel: TasksViewModel = viewModel(),
     insightsViewModel: InsightsViewModel = viewModel(),
     navController: NavHostController = rememberNavController(),
-    modifier: Modifier = Modifier,
 ) {
     val factory = remember(container) { MoneyTaskViewModelFactory(container) }
     val resolvedHomeViewModel = homeViewModel ?: viewModel(factory = factory)
+    val tasksViewModel: TasksViewModel = viewModel(factory = factory)
     val activityViewModel: ActivityViewModel = viewModel(factory = factory)
     val accountsViewModel: AccountsViewModel = viewModel(factory = factory)
     val categoriesViewModel: CategoriesViewModel = viewModel(factory = factory)
+    val morePrefsViewModel: MorePreferencesViewModel = viewModel(factory = factory)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -96,6 +95,12 @@ fun MoneyTaskAppShell(
         }
     }
 
+    val openTaskEditor: (String?) -> Unit = { taskId ->
+        navController.navigate(MoneyTaskRoutes.taskEditor(taskId)) {
+            launchSingleTop = true
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -107,28 +112,10 @@ fun MoneyTaskAppShell(
                 )
             }
         },
-        floatingActionButton = {
-            if (showBottomBar) {
-                FloatingActionButton(
-                    onClick = { showQuickAddSheet = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Add transaction or money task"
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                    )
-                }
-            }
-        },
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.HOME.route,
+            startDestination = startDestinationRoute,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -142,7 +129,9 @@ fun MoneyTaskAppShell(
                 HomeScreen(
                     state = state,
                     onToggleBalanceVisibility = resolvedHomeViewModel::toggleBalanceVisibility,
+                    onOpenQuickAdd = { showQuickAddSheet = true },
                     onOpenTransactionEditor = { mode -> openTransactionEditor(mode, null) },
+                    onNavigateToTasks = { navigateTopLevel(TopLevelDestination.TASKS) },
                     onNavigateToActivity = { navigateTopLevel(TopLevelDestination.ACTIVITY) },
                     onNavigateToAccounts = {
                         navController.navigate(MoneyTaskRoutes.ACCOUNTS) {
@@ -156,9 +145,37 @@ fun MoneyTaskAppShell(
                 val state by tasksViewModel.uiState.collectAsStateWithLifecycle()
                 TasksScreen(
                     state = state,
-                    onSelectMode = tasksViewModel::selectMode,
                     onSelectFilter = tasksViewModel::selectFilter,
+                    onSearchQueryChange = tasksViewModel::updateSearchQuery,
+                    onToggleCompleted = tasksViewModel::toggleTaskCompletion,
+                    onOpenTaskDetail = tasksViewModel::openTaskDetail,
+                    onDismissTaskDetail = tasksViewModel::dismissTaskDetail,
+                    onOpenPaymentSheet = tasksViewModel::openPaymentSheet,
+                    onCreateTask = { openTaskEditor(null) },
+                    onEditTask = { taskId -> openTaskEditor(taskId) },
+                    onCancelTask = tasksViewModel::cancelTask,
+                    onReopenTask = tasksViewModel::reopenTask,
+                    onSetTaskArchived = tasksViewModel::setTaskArchived,
+                    onVoidLinkedPayment = tasksViewModel::voidLinkedPayment,
+                    onSetRecurringRuleEnabled = tasksViewModel::setRecurringRuleEnabled,
+                    onDeleteRecurringRule = tasksViewModel::deleteRecurringRule,
+                    onMaterializeRecurringNow = tasksViewModel::materializeRecurringTasksNow,
                     onOpenQuickAdd = { showQuickAddSheet = true },
+                    onClearActionMessage = tasksViewModel::clearActionMessage,
+                    onDismissPaymentSheet = tasksViewModel::dismissPaymentSheet,
+                    onPaymentDigit = tasksViewModel::onPaymentDigit,
+                    onPaymentDecimal = tasksViewModel::onPaymentDecimal,
+                    onPaymentBackspace = tasksViewModel::onPaymentBackspace,
+                    onPaymentClearAmount = tasksViewModel::onPaymentClearAmount,
+                    onPaymentQuickFraction = tasksViewModel::setQuickPaymentFraction,
+                    onPaymentSelectAccount = { tasksViewModel.updatePaymentDraft(accountId = it) },
+                    onPaymentSelectToAccount = { tasksViewModel.updatePaymentDraft(toAccountId = it) },
+                    onPaymentSelectCategory = { tasksViewModel.updatePaymentDraft(categoryId = it) },
+                    onPaymentSelectMethod = { tasksViewModel.updatePaymentDraft(paymentMethod = it) },
+                    onPaymentUpdateUpiRef = { tasksViewModel.updatePaymentDraft(upiReference = it) },
+                    onPaymentUpdateDescription = { tasksViewModel.updatePaymentDraft(description = it) },
+                    onPaymentSelectDate = { tasksViewModel.updatePaymentDraft(transactionDate = it) },
+                    onSubmitTaskPayment = tasksViewModel::submitTaskPayment,
                 )
             }
 
@@ -191,10 +208,12 @@ fun MoneyTaskAppShell(
                     state = state,
                     onSelectMode = insightsViewModel::selectMode,
                     onSelectPeriod = insightsViewModel::selectPeriod,
+                    onOpenQuickAdd = { showQuickAddSheet = true },
                 )
             }
 
             composable(TopLevelDestination.MORE.route) {
+                val prefs by morePrefsViewModel.reminderPreferences.collectAsStateWithLifecycle()
                 MoreScreen(
                     themeMode = themeMode,
                     onSelectThemeMode = onSelectThemeMode,
@@ -211,6 +230,11 @@ fun MoneyTaskAppShell(
                             }
                         }
                     },
+                    reminderPreferences = prefs,
+                    onSetRemindersEnabled = morePrefsViewModel::setRemindersEnabled,
+                    onSetOverdueRemindersEnabled = morePrefsViewModel::setOverdueRemindersEnabled,
+                    onSetHideAmountsInNotifications = morePrefsViewModel::setHideAmountsInNotifications,
+                    onOpenQuickAdd = { showQuickAddSheet = true },
                 )
             }
 
@@ -309,6 +333,40 @@ fun MoneyTaskAppShell(
             }
 
             composable(
+                route = MoneyTaskRoutes.TASK_EDITOR_PATTERN,
+                arguments = listOf(
+                    navArgument("taskId") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
+            ) { entry ->
+                val taskId = entry.arguments?.getString("taskId")?.takeIf { it.isNotBlank() }
+                val editorViewModel: TaskEditorViewModel = viewModel(
+                    key = "task_editor_${taskId.orEmpty()}",
+                    factory = factory.taskEditorFactory(taskId),
+                )
+                val state by editorViewModel.uiState.collectAsStateWithLifecycle()
+                TaskEditorScreen(
+                    state = state,
+                    onUpdateTitle = editorViewModel::updateTitle,
+                    onUpdateDescription = editorViewModel::updateDescription,
+                    onSelectTaskType = editorViewModel::selectTaskType,
+                    onUpdateAmountInput = editorViewModel::updateAmountInput,
+                    onSelectDueDate = editorViewModel::selectDueDate,
+                    onSelectPriority = editorViewModel::selectPriority,
+                    onSelectCategory = editorViewModel::selectCategory,
+                    onSelectReminderOffset = editorViewModel::selectReminderOffset,
+                    onSetRecurring = editorViewModel::setRecurring,
+                    onSelectFrequency = editorViewModel::selectRecurrenceFrequency,
+                    onUpdateInterval = editorViewModel::updateRecurrenceInterval,
+                    onSelectEndDate = editorViewModel::selectRecurrenceEndDate,
+                    onSave = editorViewModel::save,
+                    onCancel = { navController.popBackStack() },
+                )
+            }
+
+            composable(
                 route = MoneyTaskRoutes.MORE_DETAIL_PATTERN,
                 arguments = listOf(
                     navArgument("sectionId") { type = NavType.StringType },
@@ -328,6 +386,7 @@ fun MoneyTaskAppShell(
         QuickAddSheet(
             onDismiss = { showQuickAddSheet = false },
             onSelectTransactionMode = { mode -> openTransactionEditor(mode, null) },
+            onSelectNewTask = { openTaskEditor(null) },
         )
     }
 }

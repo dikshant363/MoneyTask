@@ -26,15 +26,14 @@
 - CRUD for all 10 entities.
 - Foreign-key `RESTRICT` and `CASCADE` behavior verification.
 - Atomic `@Transaction` rollback when transfer destination or task link fails mid-operation.
-- Schema export verification (`1.json` on disk) and schema v1 creation verification (`MigrationTestHelper.createDatabase(..., 1)`).
-- Version-to-version migration tests (`MigrationTestHelper.runMigrationsAndValidate` for `1 -> 2+`) begin in Phase 4 when the full ledger entities are introduced.
+- Schema export verification (`1.json`..`4.json` on disk) and version-to-version migration tests (`MigrationTestHelper.runMigrationsAndValidate` for `1 -> 2`, `2 -> 3`, and `3 -> 4`, plus SQLCipher migration & reopen verification).
 - SQLCipher database open/re-open with Keystore-wrapped key surviving app restart.
 
 ## 3. Integration Tests
-- End-to-end "Pay Bill" flow: task → pre-filled expense transaction → `TaskPayment` allocation → task status update.
-- CSV import preview, duplicate detection, invalid-row error reporting, and atomic rollback on forced error.
-- Encrypted backup export (`.mtbackup`), tampered-file / wrong-passphrase rejection, and verified restore with balance reconciliation.
-- Reminder scheduling (`WorkManager` / `AlarmManager`), edit rescheduling, completion cancellation, and boot reconciliation.
+- End-to-end "Pay Bill" & "Savings Transfer" flows: task → ledger transaction (`EXPENSE` / `TRANSFER`) → `TaskPayment` allocation → remaining balance & derived `PaymentStatus` update → void payment reconciliation.
+- CSV import preview, duplicate detection, invalid-row error reporting, and atomic rollback on forced error (Phase 8).
+- Encrypted backup export (`.mtbackup`), tampered-file / wrong-passphrase rejection (`BackupCryptoTest`), and verified restore with balance reconciliation (Phase 8).
+- Local reminder scheduling (`WorkManager` via `WorkManagerTestInitHelper` / `TaskReminderEvaluator`), edit rescheduling, completion/cancellation/archival cancellation, privacy masking, and real `MY_PACKAGE_REPLACED` + `adb reboot` (`BOOT_COMPLETED`) reconciliation (`TaskBootAndUpdateReceiver`) with deduplication verified (38 JVM unit tests + 10 connected Android tests PASS).
 
 ## 4. Compose UI & Accessibility Tests (`app/src/androidTest`)
 - Bottom navigation across all 5 tabs (`Home`, `Tasks`, `Activity`, `Insights`, `More`) on compact `360dp` screen.

@@ -7,6 +7,9 @@ import com.moneytask.app.feature.accounts.AccountsViewModel
 import com.moneytask.app.feature.activity.ActivityViewModel
 import com.moneytask.app.feature.categories.CategoriesViewModel
 import com.moneytask.app.feature.home.HomeViewModel
+import com.moneytask.app.feature.more.MorePreferencesViewModel
+import com.moneytask.app.feature.tasks.TaskEditorViewModel
+import com.moneytask.app.feature.tasks.TasksViewModel
 import com.moneytask.app.feature.transactions.EditorTransactionMode
 import com.moneytask.app.feature.transactions.TransactionEditorViewModel
 
@@ -20,6 +23,16 @@ class MoneyTaskViewModelFactory(
             accountRepository = container.accountRepository,
             categoryRepository = container.categoryRepository,
             ledgerRepository = container.ledgerRepository,
+            taskRepository = container.taskRepository,
+            clock = container.clock,
+        ) as T
+
+        modelClass.isAssignableFrom(TasksViewModel::class.java) -> TasksViewModel(
+            taskRepository = container.taskRepository,
+            accountRepository = container.accountRepository,
+            categoryRepository = container.categoryRepository,
+            reminderPreferencesRepository = container.reminderPreferencesRepository,
+            reminderScheduler = container.reminderScheduler,
             clock = container.clock,
         ) as T
 
@@ -36,6 +49,11 @@ class MoneyTaskViewModelFactory(
 
         modelClass.isAssignableFrom(CategoriesViewModel::class.java) -> CategoriesViewModel(
             categoryRepository = container.categoryRepository,
+        ) as T
+
+        modelClass.isAssignableFrom(MorePreferencesViewModel::class.java) -> MorePreferencesViewModel(
+            reminderPreferencesRepository = container.reminderPreferencesRepository,
+            reminderScheduler = container.reminderScheduler,
         ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
@@ -71,6 +89,23 @@ class MoneyTaskViewModelFactory(
                         clock = container.clock,
                         initialMode = initialMode,
                         editingTransactionId = editingTransactionId,
+                    ) as T
+                }
+                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+            }
+        }
+
+    fun taskEditorFactory(editingTaskId: String?): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (modelClass.isAssignableFrom(TaskEditorViewModel::class.java)) {
+                    return TaskEditorViewModel(
+                        taskRepository = container.taskRepository,
+                        categoryRepository = container.categoryRepository,
+                        reminderScheduler = container.reminderScheduler,
+                        clock = container.clock,
+                        editingTaskId = editingTaskId,
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

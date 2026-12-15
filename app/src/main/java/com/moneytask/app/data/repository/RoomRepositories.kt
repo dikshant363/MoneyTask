@@ -28,7 +28,9 @@ import com.moneytask.app.domain.model.RecurrenceCalculator
 import com.moneytask.app.domain.model.RecurringRule
 import com.moneytask.app.domain.model.SavingsGoal
 import com.moneytask.app.domain.model.TaskPayment
+import com.moneytask.app.domain.model.TaskPaymentDetail
 import com.moneytask.app.domain.model.TaskPriority
+import com.moneytask.app.domain.model.TaskReminderSchedule
 import com.moneytask.app.domain.model.TaskType
 import com.moneytask.app.domain.model.TaskWorkflowStatus
 import com.moneytask.app.domain.model.TransactionType
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 class RoomAccountRepository(
@@ -610,8 +613,18 @@ class RoomTaskRepository(
     private val taskPaymentDao = database.taskPaymentDao()
     private val recurringRuleDao = database.recurringRuleDao()
 
-    override fun observeTasks(): Flow<List<MoneyTask>> =
-        taskDao.observeTasksWithPayments()
+    override fun observeTasks(includeArchived: Boolean): Flow<List<MoneyTask>> =
+        taskDao.observeTasksWithPayments(includeArchived)
+            .map { rows -> rows.map { it.toDomain() } }
+            .flowOn(dispatchers.io)
+
+    override fun observeTaskPayments(taskId: String): Flow<List<TaskPaymentDetail>> =
+        taskPaymentDao.observePaymentDetailsForTask(taskId)
+            .map { rows -> rows.map { it.toDomain() } }
+            .flowOn(dispatchers.io)
+
+    override fun observeRecurringRules(): Flow<List<RecurringRule>> =
+        recurringRuleDao.observeAll()
             .map { rows -> rows.map { it.toDomain() } }
             .flowOn(dispatchers.io)
 
@@ -625,6 +638,7 @@ class RoomTaskRepository(
         defaultCategoryId: String?,
         reminderAtMillis: Long?,
         useExactAlarm: Boolean,
+        reminderDaysBefore: Int?,
     ): AppResult<MoneyTask> = withContext(dispatchers.io) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) {
@@ -633,12 +647,22 @@ class RoomTaskRepository(
         if (expectedAmountPaise != null && expectedAmountPaise <= 0L) {
             return@withContext AppResult.Error("Expected amount must be positive")
         }
-        if ((taskType == TaskType.BILL || taskType == TaskType.PAYMENT) && expectedAmountPaise == null) {
-            return@withContext AppResult.Error("Bills and payment tasks require an expected amount")
+        if ((taskType == TaskType.BILL || taskType == TaskType.PAYMENT || taskType == TaskType.SAVINGS) &&
+            expectedAmountPaise == null
+        ) {
+            return@withContext AppResult.Error("Bills, payment, and savings tasks require an expected amount")
+        }
+        if (reminderDaysBefore != null && reminderDaysBefore < 0) {
+            return@withContext AppResult.Error("Reminder offset cannot be negative")
         }
 
         try {
             val now = clock.nowEpochMillis()
+            val resolvedReminderMillis = reminderAtMillis ?: TaskReminderSchedule.computeReminderAtMillis(
+                dueDate = dueDate,
+                reminderDaysBefore = reminderDaysBefore,
+                zoneId = clock.zoneId(),
+            )
             val entity = MoneyTaskEntity(
                 id = UUID.randomUUID().toString(),
                 title = trimmed,
@@ -646,7 +670,8 @@ class RoomTaskRepository(
                 taskType = taskType,
                 expectedAmountPaise = expectedAmountPaise,
                 dueDate = dueDate,
-                reminderAtMillis = reminderAtMillis,
+                reminderAtMillis = resolvedReminderMillis,
+                reminderDaysBefore = reminderDaysBefore,
                 useExactAlarm = useExactAlarm,
                 priority = priority,
                 defaultCategoryId = defaultCategoryId,
@@ -663,6 +688,7 @@ class RoomTaskRepository(
                     expectedAmountPaise = entity.expectedAmountPaise,
                     dueDate = entity.dueDate,
                     reminderAtMillis = entity.reminderAtMillis,
+                    reminderDaysBefore = entity.reminderDaysBefore,
                     useExactAlarm = entity.useExactAlarm,
                     priority = entity.priority,
                     defaultCategoryId = entity.defaultCategoryId,
@@ -675,19 +701,185 @@ class RoomTaskRepository(
         }
     }
 
+    override suspend fun updateTask(
+        taskId: String,
+        title: String,
+        description: String,
+        taskType: TaskType,
+        expectedAmountPaise: Long?,
+        dueDate: LocalDate,
+        priority: TaskPriority,
+        defaultCategoryId: String?,
+        reminderDaysBefore: Int?,
+        useExactAlarm: Boolean,
+    ): AppResult<MoneyTask> = withContext(dispatchers.io) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) {
+            return@withContext AppResult.Error("Task title is required")
+        }
+        if (expectedAmountPaise != null && expectedAmountPaise <= 0L) {
+            return@withContext AppResult.Error("Expected amount must be positive")
+        }
+        if ((taskType == TaskType.BILL || taskType == TaskType.PAYMENT || taskType == TaskType.SAVINGS) &&
+            expectedAmountPaise == null
+        ) {
+            return@withContext AppResult.Error("Bills, payment, and savings tasks require an expected amount")
+        }
+        if (reminderDaysBefore != null && reminderDaysBefore < 0) {
+            return@withContext AppResult.Error("Reminder offset cannot be negative")
+        }
+        try {
+            val now = clock.nowEpochMillis()
+            val updated = database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: throw IllegalArgumentException("Task not found")
+                require(existing.archivedAt == null) { "Unarchive task before editing" }
+                val paidSum = taskPaymentDao.getValidPaidSumForTask(taskId)
+                if (paidSum > 0L) {
+                    require(expectedAmountPaise != null && expectedAmountPaise >= paidSum) {
+                        "Expected amount cannot be lower than paid amount"
+                    }
+                    if (existing.taskType == TaskType.SAVINGS && taskType != TaskType.SAVINGS) {
+                        throw IllegalStateException("Cannot change Savings task type after payments are recorded")
+                    }
+                    if (existing.taskType != TaskType.SAVINGS && taskType == TaskType.SAVINGS) {
+                        throw IllegalStateException("Cannot switch payable task to Savings after payments are recorded")
+                    }
+                }
+                val scheduleChanged = existing.dueDate != dueDate || existing.reminderDaysBefore != reminderDaysBefore
+                val nextReminderAt = TaskReminderSchedule.computeReminderAtMillis(
+                    dueDate = dueDate,
+                    reminderDaysBefore = reminderDaysBefore,
+                    zoneId = clock.zoneId(),
+                )
+                val nextStage = if (scheduleChanged) null else existing.lastRemindedStage
+                taskDao.updateMetadata(
+                    taskId = taskId,
+                    title = trimmed,
+                    description = description.trim(),
+                    taskType = taskType,
+                    expectedAmountPaise = expectedAmountPaise,
+                    dueDate = dueDate,
+                    priority = priority,
+                    defaultCategoryId = defaultCategoryId,
+                    reminderDaysBefore = reminderDaysBefore,
+                    reminderAtMillis = nextReminderAt,
+                    useExactAlarm = useExactAlarm,
+                    lastRemindedStage = nextStage,
+                    updatedAt = now,
+                )
+                MoneyTask(
+                    id = existing.id,
+                    title = trimmed,
+                    description = description.trim(),
+                    taskType = taskType,
+                    expectedAmountPaise = expectedAmountPaise,
+                    currencyCode = existing.currencyCode,
+                    dueDate = dueDate,
+                    reminderAtMillis = nextReminderAt,
+                    reminderDaysBefore = reminderDaysBefore,
+                    useExactAlarm = useExactAlarm,
+                    lastRemindedStage = nextStage,
+                    priority = priority,
+                    workflowStatus = existing.workflowStatus,
+                    recurrenceRuleId = existing.recurrenceRuleId,
+                    occurrenceKey = existing.occurrenceKey,
+                    defaultCategoryId = defaultCategoryId,
+                    completedAtMillis = existing.completedAt,
+                    archivedAtMillis = existing.archivedAt,
+                    createdAtMillis = existing.createdAt,
+                    updatedAtMillis = now,
+                    paidAmountPaise = paidSum,
+                )
+            }
+            AppResult.Success(updated)
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to update task", t)
+        }
+    }
+
     override suspend fun setTaskCompleted(taskId: String, completed: Boolean): AppResult<Unit> =
         withContext(dispatchers.io) {
             try {
                 val now = clock.nowEpochMillis()
-                taskDao.updateWorkflowStatus(
-                    taskId = taskId,
-                    status = if (completed) TaskWorkflowStatus.COMPLETED else TaskWorkflowStatus.PENDING,
-                    completedAt = if (completed) now else null,
-                    updatedAt = now,
-                )
+                database.withTransaction {
+                    val existing = taskDao.getById(taskId)
+                        ?: throw IllegalArgumentException("Task not found")
+                    require(existing.archivedAt == null) { "Archived tasks cannot change workflow status" }
+                    if (completed) {
+                        require(existing.workflowStatus != TaskWorkflowStatus.CANCELLED) {
+                            "Cancelled tasks must be reopened before completing"
+                        }
+                    }
+                    taskDao.updateWorkflowStatus(
+                        taskId = taskId,
+                        status = if (completed) TaskWorkflowStatus.COMPLETED else TaskWorkflowStatus.PENDING,
+                        completedAt = if (completed) now else null,
+                        updatedAt = now,
+                    )
+                }
                 AppResult.Success(Unit)
             } catch (t: Throwable) {
-                AppResult.Error("Unable to update task completion", t)
+                AppResult.Error(t.message ?: "Unable to update task completion", t)
+            }
+        }
+
+    override suspend fun cancelTask(taskId: String): AppResult<Unit> = withContext(dispatchers.io) {
+        try {
+            val now = clock.nowEpochMillis()
+            database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: throw IllegalArgumentException("Task not found")
+                require(existing.archivedAt == null) { "Archived tasks cannot be cancelled" }
+                taskDao.updateWorkflowStatus(
+                    taskId = taskId,
+                    status = TaskWorkflowStatus.CANCELLED,
+                    completedAt = null,
+                    updatedAt = now,
+                )
+            }
+            AppResult.Success(Unit)
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to cancel task", t)
+        }
+    }
+
+    override suspend fun reopenTask(taskId: String): AppResult<Unit> = withContext(dispatchers.io) {
+        try {
+            val now = clock.nowEpochMillis()
+            database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: throw IllegalArgumentException("Task not found")
+                require(existing.archivedAt == null) { "Unarchive task before reopening" }
+                taskDao.updateWorkflowStatus(
+                    taskId = taskId,
+                    status = TaskWorkflowStatus.PENDING,
+                    completedAt = null,
+                    updatedAt = now,
+                )
+            }
+            AppResult.Success(Unit)
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to reopen task", t)
+        }
+    }
+
+    override suspend fun setTaskArchived(taskId: String, archived: Boolean): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            try {
+                val now = clock.nowEpochMillis()
+                val updated = taskDao.setArchived(
+                    taskId = taskId,
+                    archivedAt = if (archived) now else null,
+                    updatedAt = now,
+                )
+                if (updated == 0) {
+                    AppResult.Error("Task not found")
+                } else {
+                    AppResult.Success(Unit)
+                }
+            } catch (t: Throwable) {
+                AppResult.Error("Unable to update archive status", t)
             }
         }
 
@@ -700,6 +892,7 @@ class RoomTaskRepository(
         description: String,
         paymentMethod: PaymentMethod,
         upiReference: String?,
+        toAccountId: String?,
     ): AppResult<TaskPayment> = withContext(dispatchers.io) {
         if (paymentAmountPaise <= 0L) {
             return@withContext AppResult.Error("Payment amount must be positive")
@@ -709,8 +902,13 @@ class RoomTaskRepository(
             val paymentEntity = database.withTransaction {
                 val task = taskDao.getById(taskId)
                     ?: throw IllegalArgumentException("Task not found")
+                require(task.archivedAt == null) { "Cannot record payment for an archived task" }
+                require(task.workflowStatus != TaskWorkflowStatus.CANCELLED) {
+                    "Cannot record payment for a cancelled task"
+                }
                 val expected = task.expectedAmountPaise
                     ?: throw IllegalStateException("Non-monetary tasks cannot accept payments")
+                require(expected > 0L) { "Non-monetary tasks cannot accept payments" }
 
                 val alreadyPaid = taskPaymentDao.getValidPaidSumForTask(taskId)
                 val remaining = expected - alreadyPaid
@@ -722,14 +920,35 @@ class RoomTaskRepository(
                     ?: throw IllegalArgumentException("Account not found")
                 require(account.archivedAt == null) { "Account is archived" }
 
-                val category = categoryDao.getById(categoryId)
-                    ?: throw IllegalArgumentException("Category not found")
-                require(category.categoryType == CategoryType.EXPENSE) {
-                    "Task payments must link to an expense category"
-                }
-
                 val txId = UUID.randomUUID().toString()
-                transactionDao.insert(
+                val txEntity = if (task.taskType == TaskType.SAVINGS) {
+                    val dstId = toAccountId
+                        ?: throw IllegalArgumentException("Destination savings account is required")
+                    require(accountId != dstId) { "Source and destination savings accounts must differ" }
+                    val dstAccount = accountDao.getById(dstId)
+                        ?: throw IllegalArgumentException("Destination account not found")
+                    require(dstAccount.archivedAt == null) { "Destination account is archived" }
+                    TransactionEntity(
+                        id = txId,
+                        transactionType = TransactionType.TRANSFER,
+                        amountPaise = paymentAmountPaise,
+                        currencyCode = account.currencyCode,
+                        fromAccountId = accountId,
+                        toAccountId = dstId,
+                        paymentMethod = paymentMethod,
+                        upiReference = upiReference?.trim()?.takeIf { it.isNotEmpty() },
+                        description = description.trim().ifEmpty { task.title },
+                        transactionDate = transactionDate,
+                        createdAt = now,
+                        updatedAt = now,
+                        transferGroupId = UUID.randomUUID().toString(),
+                    )
+                } else {
+                    val category = categoryDao.getById(categoryId)
+                        ?: throw IllegalArgumentException("Category not found")
+                    require(category.categoryType == CategoryType.EXPENSE) {
+                        "Task payments must link to an expense category"
+                    }
                     TransactionEntity(
                         id = txId,
                         transactionType = TransactionType.EXPENSE,
@@ -743,8 +962,9 @@ class RoomTaskRepository(
                         transactionDate = transactionDate,
                         createdAt = now,
                         updatedAt = now,
-                    ),
-                )
+                    )
+                }
+                transactionDao.insert(txEntity)
 
                 val tp = TaskPaymentEntity(
                     id = UUID.randomUUID().toString(),
@@ -762,34 +982,100 @@ class RoomTaskRepository(
         }
     }
 
+    override suspend fun voidLinkedPaymentTransaction(
+        transactionId: String,
+        reason: String,
+    ): AppResult<Unit> = withContext(dispatchers.io) {
+        val cleanReason = reason.trim().ifEmpty { "Voided task payment" }
+        try {
+            val now = clock.nowEpochMillis()
+            val updated = transactionDao.markVoided(
+                id = transactionId,
+                voidedAt = now,
+                voidReason = cleanReason,
+                replacedByTransactionId = null,
+                updatedAt = now,
+            )
+            if (updated == 0) {
+                AppResult.Error("Payment transaction not found or already voided")
+            } else {
+                AppResult.Success(Unit)
+            }
+        } catch (t: Throwable) {
+            AppResult.Error("Unable to void linked payment", t)
+        }
+    }
+
     override suspend fun saveRecurringRule(rule: RecurringRule): AppResult<Unit> =
         withContext(dispatchers.io) {
             try {
+                val trimmedTitle = rule.title.trim()
+                require(trimmedTitle.isNotEmpty()) { "Recurring rule title is required" }
                 require(rule.interval >= 1) { "Recurrence interval must be >= 1" }
-                recurringRuleDao.upsert(rule.toEntity())
+                if (rule.expectedAmountPaise != null) {
+                    require(rule.expectedAmountPaise > 0L) { "Expected amount must be positive" }
+                }
+                if (rule.endDate != null) {
+                    require(!rule.endDate.isBefore(rule.startDate)) { "End date cannot precede start date" }
+                }
+                // Validate zoneId cleanly before persisting
+                ZoneId.of(rule.timezone)
+                recurringRuleDao.upsert(rule.copy(title = trimmedTitle).toEntity())
                 AppResult.Success(Unit)
             } catch (t: Throwable) {
                 AppResult.Error(t.message ?: "Unable to save recurring rule", t)
             }
         }
 
-    override suspend fun materializeDueRecurringTasks(upToDate: LocalDate): AppResult<Int> =
+    override suspend fun setRecurringRuleEnabled(ruleId: String, enabled: Boolean): AppResult<Unit> =
         withContext(dispatchers.io) {
             try {
-                val now = clock.nowEpochMillis()
+                val updated = recurringRuleDao.setEnabled(ruleId, enabled)
+                if (updated == 0) AppResult.Error("Recurring rule not found") else AppResult.Success(Unit)
+            } catch (t: Throwable) {
+                AppResult.Error("Unable to update recurring rule", t)
+            }
+        }
+
+    override suspend fun deleteRecurringRule(ruleId: String): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            try {
+                val deleted = recurringRuleDao.deleteById(ruleId)
+                if (deleted == 0) AppResult.Error("Recurring rule not found") else AppResult.Success(Unit)
+            } catch (t: Throwable) {
+                AppResult.Error("Unable to delete recurring rule", t)
+            }
+        }
+
+    override suspend fun materializeDueRecurringTasks(upToDate: LocalDate?): AppResult<Int> =
+        withContext(dispatchers.io) {
+            try {
+                val nowInstant = clock.nowInstant()
+                val now = nowInstant.toEpochMilli()
                 var createdCount = 0
                 database.withTransaction {
-                    val rules = recurringRuleDao.getDueEnabledRules(upToDate)
+                    val rules = if (upToDate != null) {
+                        recurringRuleDao.getDueEnabledRules(upToDate)
+                    } else {
+                        recurringRuleDao.getAllEnabledRules()
+                    }
                     for (rule in rules) {
+                        val zone = runCatching { ZoneId.of(rule.timezone) }.getOrElse { clock.zoneId() }
+                        val ruleCutoff = upToDate ?: nowInstant.atZone(zone).toLocalDate()
                         var cursor = rule.nextOccurrence
                         var stillEnabled = rule.enabled
-                        while (stillEnabled && !cursor.isAfter(upToDate)) {
+                        while (stillEnabled && !cursor.isAfter(ruleCutoff)) {
                             val end = rule.endDate
                             if (end != null && cursor.isAfter(end)) {
                                 stillEnabled = false
                                 break
                             }
                             val occurrenceKey = "${rule.id}:${cursor.toEpochDay()}"
+                            val reminderMillis = TaskReminderSchedule.computeReminderAtMillis(
+                                dueDate = cursor,
+                                reminderDaysBefore = rule.reminderDaysBefore,
+                                zoneId = zone,
+                            )
                             val rowId = taskDao.insertIgnore(
                                 MoneyTaskEntity(
                                     id = UUID.randomUUID().toString(),
@@ -799,6 +1085,8 @@ class RoomTaskRepository(
                                     expectedAmountPaise = rule.expectedAmountPaise,
                                     currencyCode = rule.currencyCode,
                                     dueDate = cursor,
+                                    reminderAtMillis = reminderMillis,
+                                    reminderDaysBefore = rule.reminderDaysBefore,
                                     priority = rule.priority,
                                     workflowStatus = TaskWorkflowStatus.PENDING,
                                     recurrenceRuleId = rule.id,
@@ -811,7 +1099,12 @@ class RoomTaskRepository(
                             if (rowId != -1L) {
                                 createdCount++
                             }
-                            cursor = RecurrenceCalculator.nextDate(cursor, rule.frequency, rule.interval)
+                            cursor = RecurrenceCalculator.nextDate(
+                                current = cursor,
+                                frequency = rule.frequency,
+                                interval = rule.interval,
+                                anchorStartDate = rule.startDate,
+                            )
                             if (end != null && cursor.isAfter(end)) {
                                 stillEnabled = false
                             }
@@ -822,6 +1115,21 @@ class RoomTaskRepository(
                 AppResult.Success(createdCount)
             } catch (t: Throwable) {
                 AppResult.Error("Unable to materialize recurring tasks", t)
+            }
+        }
+
+    override suspend fun getPendingActiveTasksForReminders(): List<MoneyTask> =
+        withContext(dispatchers.io) {
+            taskDao.getPendingActiveTasksForReminders().map { it.toDomain() }
+        }
+
+    override suspend fun markReminderStage(taskId: String, stage: String): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            try {
+                taskDao.markRemindedStage(taskId, stage, clock.nowEpochMillis())
+                AppResult.Success(Unit)
+            } catch (t: Throwable) {
+                AppResult.Error("Unable to record reminder stage", t)
             }
         }
 }

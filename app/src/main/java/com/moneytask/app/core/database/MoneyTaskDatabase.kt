@@ -40,7 +40,7 @@ import com.moneytask.app.data.local.entity.TransactionEntity
         GoalAllocationEntity::class,
         ImportBatchEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(DatabaseTypeConverters::class)
@@ -75,6 +75,7 @@ abstract class MoneyTaskDatabase : RoomDatabase() {
                 .addMigrations(
                     DatabaseMigrations.MIGRATION_1_2,
                     DatabaseMigrations.MIGRATION_2_3,
+                    DatabaseMigrations.MIGRATION_3_4,
                 )
                 .build()
         }

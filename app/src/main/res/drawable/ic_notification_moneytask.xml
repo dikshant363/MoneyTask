@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Single-color silhouette used for notification smallIcon and adaptive monochrome icon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,4h12v2H6zM6,8h12v2H13.5c1.1,0.7 1.8,1.8 1.9,3.1H18v2h-2.7c-0.4,1.9 -1.9,3.3 -4.1,3.6L16,21h-2.8l-5,-5.2V14h3c1.3,0 2.2,-0.6 2.5,-1.5H6v-2h7.6c-0.3,-0.9 -1.2,-1.5 -2.6,-1.5H6V8z" />
+</vector>

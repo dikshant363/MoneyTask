@@ -21,7 +21,7 @@ MoneyTask is a private, local-only Android application that unifies personal led
 2. **Income & Expense Tracking (Activity):** Fast numeric keypad entry, UPI/manual payment method tag, category, account, date, description, edit, and void/reversal.
 3. **Multiple Accounts & Transfers:** Cash, Bank, Savings, Wallet, Credit Card, Custom; derived ledger balances; atomic account-to-account transfers that do not inflate income/expense/net worth.
 4. **Money Task Management (Tasks):** Create/edit/delete (with confirmation)/complete/reschedule tasks across types (`BILL`, `PAYMENT`, `SAVINGS`, `FINANCIAL_REVIEW`, `GENERAL`), priorities, due dates, Today/Upcoming/Overdue/Completed sections.
-5. **Bill Reminders:** Notification channels, runtime `POST_NOTIFICATIONS` permission handling, `WorkManager` background checks, justified `AlarmManager` exact bill alarms, reboot reconciliation, automatic cancellation on completion/deletion.
+5. **Bill Reminders:** Notification channels (`Due` default, `Overdue` high), runtime API 33+ `POST_NOTIFICATIONS` permission handling with graceful denial state, deferrable `WorkManager` background scheduling & periodic/boot/package-update reconciliation, lock-screen privacy masking (`Hide amounts in notifications` default ON), and automatic cancellation on completion/cancellation/full payment (without requesting `SCHEDULE_EXACT_ALARM`).
 6. **Transaction History:** Date-grouped list, account/category filters, search, transaction detail sheet.
 7. **India-Ready Categories & Formatting:** Pre-seeded INR (`₹`) categories (12 Expense, 6 Income), Indian lakh/crore formatting (`₹1,25,000`).
 8. **Local Encrypted Database:** Room + SQLCipher (Android Keystore-backed key) in app-private storage.
@@ -58,8 +58,8 @@ MoneyTask is a private, local-only Android application that unifies personal led
 ---
 
 ## 4. MVP Release Acceptance Criteria & Phase Progress
-- **Delivered through Phase 5:** Local encrypted Room/SQLCipher ledger, derived account balances, Account & Category management, Expense/Income/Transfer entry with numeric keypad, auditable Edit (void+replace) & Void workflows, multi-facet Activity search/filters, and live Dashboard net worth/monthly income-expense reconciliation.
-- **Pending Phases 6–11:** Money Tasks/TaskPayment/Notifications (Phase 6), Budgets/Goals/Calendar/Insights charts (Phase 7), CSV/Encrypted Backup/Restore (Phase 8), AppLock/Hardening (Phase 9), Full QA & Release Signing (Phases 10–11).
+- **Delivered through Phase 6:** Local encrypted Room/SQLCipher ledger (schema v4), derived account balances, Account & Category management, Expense/Income/Transfer entry with numeric keypad, auditable Edit (void+replace) & Void workflows, multi-facet Activity search/filters, Money Task lifecycle (`PENDING`/`COMPLETED`/`CANCELLED`, archive, reopen) decoupled from `TaskPayment` status (`UNPAID`/`PARTIALLY_PAID`/`PAID`/`NOT_APPLICABLE`), idempotent `RecurringRule` occurrence generation, privacy-masked `WorkManager` local notifications (`TaskBootAndUpdateReceiver`), and live Dashboard net worth/monthly income-expense/obligation reconciliation.
+- **Pending Phases 7–11:** Budgets/Goals/Calendar/Insights charts (Phase 7), CSV/Encrypted Backup/Restore (Phase 8), AppLock/Hardening (Phase 9), Full QA & Release Signing (Phases 10–11).
 
 1. Installs and launches offline on Android 8.0+ (API 26+) with zero registration.
 2. All balances and report figures reconcile deterministically in `Long` paise.

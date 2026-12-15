@@ -3,6 +3,10 @@ package com.moneytask.app.core.common
 import android.content.Context
 import com.moneytask.app.core.database.MoneyTaskDatabase
 import com.moneytask.app.core.database.SchemaMetadataEntity
+import com.moneytask.app.core.notifications.DataStoreReminderPreferencesRepository
+import com.moneytask.app.core.notifications.ReminderPreferencesRepository
+import com.moneytask.app.core.notifications.ReminderScheduler
+import com.moneytask.app.core.notifications.WorkManagerTaskReminderScheduler
 import com.moneytask.app.core.security.DatabaseKeyManager
 import com.moneytask.app.data.repository.RoomAccountRepository
 import com.moneytask.app.data.repository.RoomBudgetRepository
@@ -29,12 +33,20 @@ class AppContainer(
     private val databaseOverride: MoneyTaskDatabase? = null,
     val clock: ClockProvider = SystemClockProvider(),
     val dispatchers: DispatcherProvider = DefaultDispatcherProvider(),
+    reminderPreferencesOverride: ReminderPreferencesRepository? = null,
+    reminderSchedulerOverride: ReminderScheduler? = null,
 ) {
     val databaseKeyManager: DatabaseKeyManager by lazy {
         DatabaseKeyManager(appContext)
     }
     val database: MoneyTaskDatabase by lazy {
         databaseOverride ?: MoneyTaskDatabase.createEncrypted(appContext, databaseKeyManager)
+    }
+    val reminderPreferencesRepository: ReminderPreferencesRepository by lazy {
+        reminderPreferencesOverride ?: DataStoreReminderPreferencesRepository(appContext)
+    }
+    val reminderScheduler: ReminderScheduler by lazy {
+        reminderSchedulerOverride ?: WorkManagerTaskReminderScheduler(appContext)
     }
 
     val accountRepository: AccountRepository by lazy {
@@ -65,7 +77,7 @@ class AppContainer(
             dao.upsert(
                 SchemaMetadataEntity(
                     metaKey = "bootstrap_version",
-                    metaValue = "3",
+                    metaValue = "4",
                     updatedAtMillis = clock.nowEpochMillis(),
                 ),
             )
@@ -73,7 +85,7 @@ class AppContainer(
                 is AppResult.Error -> return@withContext AppResult.Error(seedResult.message, seedResult.cause)
                 is AppResult.Success -> Unit
             }
-            AppResult.Success("Encrypted SQLCipher Room database ready (schema v3)")
+            AppResult.Success("Encrypted SQLCipher Room database ready (schema v4)")
         } catch (t: Throwable) {
             AppResult.Error("Database initialization failed", t)
         }

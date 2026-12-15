@@ -63,6 +63,7 @@ object MoneyTaskRoutes {
     const val ACCOUNT_DETAIL_PATTERN = "accounts/detail/{accountId}"
     const val CATEGORIES = "categories"
     const val TRANSACTION_EDITOR_PATTERN = "transaction/editor?mode={mode}&txId={txId}"
+    const val TASK_EDITOR_PATTERN = "tasks/editor?taskId={taskId}"
 
     fun moreDetail(sectionId: String): String = "more/detail/$sectionId"
     fun accountDetail(accountId: String): String = "accounts/detail/$accountId"
@@ -70,4 +71,5 @@ object MoneyTaskRoutes {
         val txQuery = transactionId ?: ""
         return "transaction/editor?mode=$mode&txId=$txQuery"
     }
+    fun taskEditor(taskId: String? = null): String = "tasks/editor?taskId=${taskId.orEmpty()}"
 }

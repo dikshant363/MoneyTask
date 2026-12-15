@@ -14,16 +14,16 @@ MoneyTask stores sensitive personal financial records strictly on the owner's An
 - `android:dataExtractionRules="@xml/data_extraction_rules"` (disables both `cloud-backup` and `device-transfer` for API 31+)
 - `android:usesCleartextTraffic="false"`
 - Minimal permissions only:
-  - `POST_NOTIFICATIONS` (API 33+, runtime-requested only when user enables reminders)
-  - `RECEIVE_BOOT_COMPLETED` (to reschedule local task reminders after reboot)
+  - `POST_NOTIFICATIONS` (API 33+, runtime-requested only from Tasks when the user grants reminders; graceful fallback when denied)
+  - `RECEIVE_BOOT_COMPLETED` (used by `TaskBootAndUpdateReceiver` to reconcile `WorkManager` local reminders after `BOOT_COMPLETED` or `MY_PACKAGE_REPLACED`)
   - `USE_BIOMETRIC` (App Lock biometric unlock)
-  - `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` ONLY if justified and user-enabled (with graceful fallback to `WorkManager`)
+  - Exact-alarm permissions (`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`) are **not requested**; Phase 6 uses deferrable local `WorkManager` notifications (`VISIBILITY_PRIVATE` + `"Hide amounts in notifications"` ON by default masking task titles and ₹ amounts in notifications/lock-screen previews).
 
 ---
 
 ## 3. Local Database Encryption (SQLCipher 4.21.0 + Room 2.8.5)
 - **Implementation:** `net.zetetic:sqlcipher-android:4.21.0@aar` integrated with Room `2.8.5` (`androidx.room`) via `SupportOpenHelperFactory` and `androidx.sqlite:sqlite:2.7.0`.
-- **Verification Evidence (Phases 4–5):** Verified on Android 14 emulator (`arf_api34`) that SQLCipher v1 → v2 (`MIGRATION_1_2`) and v2 → v3 (`MIGRATION_2_3`) migrations preserve records, encrypted v3 database persists across DB close/reopen using `DatabaseKeyManager`, `ManifestSecurityTest` passes (`INTERNET`, `READ_SMS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` absent; `allowBackup="false"`), and live `adb logcat` inspection during Phase 5 workflows showed zero financial amounts, notes, account names, or keys logged.
+- **Verification Evidence (Phases 4–6):** Verified on Android 14 emulator (`arf_api34`) that SQLCipher v1 → v2 (`MIGRATION_1_2`), v2 → v3 (`MIGRATION_2_3`), and v3 → v4 (`MIGRATION_3_4`) preserve records, encrypted databases persist across DB close/reopen using `DatabaseKeyManager`, `ManifestSecurityTest` passes (`INTERNET`, `READ_SMS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `SCHEDULE_EXACT_ALARM` absent; `allowBackup="false"`), privacy-masked live notifications post under `VISIBILITY_PRIVATE` without exposing task titles or ₹ amounts, real emulator `adb reboot` (`BOOT_COMPLETED`) and `adb install -r` (`MY_PACKAGE_REPLACED`) wake `TaskBootAndUpdateReceiver` → `TaskReminderWorker` (`SUCCESS`) with zero stale/duplicate reminders, and `adb logcat -d --pid` inspection during Phase 5 & Phase 6 workflows and cold boot showed zero financial amounts, task titles, notes, account names, or keys logged.
 - **ABI Support:** Includes `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` (verified inside `app-debug.apk`).
 - **Database Key Protection:**
   - On first launch, `DatabaseKeyManager` generates a 256-bit (32-byte) random key via `SecureRandom`.

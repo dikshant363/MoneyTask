@@ -50,6 +50,7 @@ import com.moneytask.app.ui.components.LoadingStateView
 import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.components.MoneyTaskCard
 import com.moneytask.app.ui.components.MoneyTaskTopBar
+import com.moneytask.app.ui.components.PrimaryTopBarAddButton
 import com.moneytask.app.ui.components.StatusBadge
 import com.moneytask.app.ui.theme.MoneyAmountTextStyles
 import com.moneytask.app.ui.theme.MoneyTaskThemeTokens
@@ -81,17 +82,13 @@ fun AccountsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 },
+                actions = {
+                    PrimaryTopBarAddButton(
+                        contentDescription = "Add account",
+                        onClick = { editingDraft = AccountFormDraft() },
+                    )
+                },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { editingDraft = AccountFormDraft() },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.semantics { contentDescription = "Add account" },
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
-            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -102,7 +99,7 @@ fun AccountsScreen(
                 start = spacing.screenHorizontal,
                 end = spacing.screenHorizontal,
                 top = spacing.sm,
-                bottom = 96.dp,
+                bottom = spacing.xxl,
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
