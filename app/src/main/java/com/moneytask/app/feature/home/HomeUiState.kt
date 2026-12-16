@@ -2,8 +2,10 @@ package com.moneytask.app.feature.home
 
 import androidx.compose.runtime.Immutable
 import com.moneytask.app.domain.model.Account
+import com.moneytask.app.domain.model.BudgetEvaluation
 import com.moneytask.app.domain.model.LedgerTransaction
 import com.moneytask.app.domain.model.MoneyTask
+import com.moneytask.app.domain.model.SavingsGoal
 
 @Immutable
 data class HomeUiState(
@@ -22,6 +24,9 @@ data class HomeUiState(
     val unpaidObligationsTotalPaise: Long = 0L,
     val partiallyPaidCount: Int = 0,
     val recentlyCompletedTasks: List<MoneyTask> = emptyList(),
+    val budgetEvaluations: List<BudgetEvaluation> = emptyList(),
+    val activeGoals: List<SavingsGoal> = emptyList(),
+    val totalEarmarkedGoalsPaise: Long = 0L,
     val accountNamesById: Map<String, String> = emptyMap(),
     val categoryNamesById: Map<String, String> = emptyMap(),
     val errorMessage: String? = null,

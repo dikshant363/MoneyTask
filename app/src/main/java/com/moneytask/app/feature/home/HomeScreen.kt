@@ -20,6 +20,8 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Visibility
@@ -28,6 +30,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +69,8 @@ fun HomeScreen(
     onNavigateToActivity: () -> Unit,
     onNavigateToAccounts: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToBudgets: () -> Unit = {},
+    onNavigateToGoals: () -> Unit = {},
 ) {
     val spacing = MoneyTaskThemeTokens.spacing
     val semantic = MoneyTaskThemeTokens.semantic
@@ -280,6 +285,103 @@ fun HomeScreen(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SectionHeader(
+                            title = "Budgets & Savings Goals",
+                            actionLabel = if (state.budgetEvaluations.isNotEmpty() || state.activeGoals.isEmpty()) "Budgets" else "Goals",
+                            onActionClick = {
+                                if (state.budgetEvaluations.isNotEmpty() || state.activeGoals.isEmpty()) {
+                                    onNavigateToBudgets()
+                                } else {
+                                    onNavigateToGoals()
+                                }
+                            },
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        MoneyTaskCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                if (state.budgetEvaluations.isEmpty() && state.activeGoals.isEmpty()) {
+                                    Text(
+                                        text = "No budgets or savings goals set yet. Configure category spending caps or goal earmarks.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    if (state.budgetEvaluations.isNotEmpty()) {
+                                        val topBudgets = state.budgetEvaluations.take(2)
+                                        topBudgets.forEach { eval ->
+                                            val catName = state.categoryNamesById[eval.budget.categoryId] ?: "Budget"
+                                            val pct = if (eval.effectiveLimitPaise <= 0L) 0f else {
+                                                (eval.spentPaise.toFloat() / eval.effectiveLimitPaise.toFloat()).coerceIn(0f, 1f)
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                ) {
+                                                    Text(catName, style = MaterialTheme.typography.titleSmall)
+                                                    Text(
+                                                        text = "${InrFormatter.format(eval.spentPaise)} / ${InrFormatter.format(eval.effectiveLimitPaise)}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (eval.overspentPaise > 0L) semantic.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                                LinearProgressIndicator(
+                                                    progress = { pct },
+                                                    color = if (eval.overspentPaise > 0L) semantic.expense else MaterialTheme.colorScheme.primary,
+                                                    trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (state.activeGoals.isNotEmpty()) {
+                                        if (state.budgetEvaluations.isNotEmpty()) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${state.activeGoals.size} active savings goal(s)",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                )
+                                                Text(
+                                                    text = "Earmarked from existing wealth (no net-worth double-count)",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            MoneyAmountText(
+                                                amountPaise = state.totalEarmarkedGoalsPaise,
+                                                style = MoneyAmountTextStyles.listRow,
+                                                isMasked = state.isBalanceHidden,
+                                            )
+                                        }
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                ) {
+                                    AssistChip(
+                                        onClick = onNavigateToBudgets,
+                                        leadingIcon = { Icon(Icons.Outlined.PieChart, contentDescription = null) },
+                                        label = { Text("Budgets") },
+                                    )
+                                    AssistChip(
+                                        onClick = onNavigateToGoals,
+                                        leadingIcon = { Icon(Icons.Outlined.Savings, contentDescription = null) },
+                                        label = { Text("Savings goals") },
+                                    )
                                 }
                             }
                         }

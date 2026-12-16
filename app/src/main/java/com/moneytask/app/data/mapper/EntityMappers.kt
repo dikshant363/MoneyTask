@@ -182,6 +182,17 @@ fun Budget.toEntity(): BudgetEntity = BudgetEntity(
     rolloverPolicy = rolloverPolicy,
 )
 
+fun BudgetEntity.toDomain(): Budget = Budget(
+    id = id,
+    categoryId = categoryId,
+    limitPaise = limitPaise,
+    currencyCode = currencyCode,
+    period = period,
+    startDate = startDate,
+    rolloverPolicy = rolloverPolicy,
+    spentPaise = 0L,
+)
+
 fun SavingsGoalWithAllocatedRow.toDomain(): SavingsGoal = SavingsGoal(
     id = id,
     title = title,

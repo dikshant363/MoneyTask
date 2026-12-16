@@ -18,9 +18,10 @@
   - Duplicate `(taskId, transactionId)` link rejection.
   - Voiding a linked payment reverts task status accurately.
   - Idempotent recurrence generation across month-ends (Jan 31 → Feb 28/29), leap years, DST boundaries, and repeated invocations.
-- **Budgets & Goals:**
-  - Budget remaining/overspent calculation and rollover policies.
-  - Goal allocation earmarking without double-counting net worth.
+- **Budgets, Goals, Calendar & Insights (Phase 7):**
+  - `BudgetCalculator` monthly anchor days 28–31 & leap-year clamping (Jan 31 → Feb 28/29), weekly cross-year boundaries, 150+ consecutive rollover cycles, closed-period voiding, `NONE`/`CARRY_UNUSED`/algebraic `CARRY_ALL` rollovers, `BigDecimal` overflow guards, and category archival/deletion protection.
+  - `RoomBudgetRepository` expense-only validation & duplicate-key rejection; `RoomGoalRepository` atomic `transferAndAllocateToGoal` (`TRANSFER` + `GoalAllocation`), `updateGoalFields` preserving allocations on target reduction, partial release rejection, void-aware allocation reconciliation, multi-goal single-account transfers, and SQLCipher close/reopen verification (`DatabaseMigrationTest`).
+  - `FinancialCalendarCalculator` (including completed-unpaid & partial remaining obligations, archived/void exclusion, due-date moves, timezone independence) & `InsightsCalculator` (zero income `"N/A"`, zero expense `100.0%`, unclamped negative/`>100%` rates, `10^15` paise overflow resistance, transfer/opening-balance/void exclusion) (`PlanningCalculatorsAndPhase7Test`, `Phase7EdgeCaseAuditTest`, `ActivityAndInsightsViewModelTest`, `HomeViewModelTest`, `MoneyTaskUiShellTest`: `47` JVM unit tests + `12` connected Android tests PASS).
 
 ## 2. Room Database & Migration Tests (`app/src/test` w/ Robolectric & `app/src/androidTest`)
 - CRUD for all 10 entities.

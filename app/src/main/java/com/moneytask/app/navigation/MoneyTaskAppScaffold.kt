@@ -34,8 +34,14 @@ import com.moneytask.app.feature.accounts.AccountsScreen
 import com.moneytask.app.feature.accounts.AccountsViewModel
 import com.moneytask.app.feature.activity.ActivityScreen
 import com.moneytask.app.feature.activity.ActivityViewModel
+import com.moneytask.app.feature.budgets.BudgetsScreen
+import com.moneytask.app.feature.budgets.BudgetsViewModel
+import com.moneytask.app.feature.calendar.FinancialCalendarScreen
+import com.moneytask.app.feature.calendar.FinancialCalendarViewModel
 import com.moneytask.app.feature.categories.CategoriesScreen
 import com.moneytask.app.feature.categories.CategoriesViewModel
+import com.moneytask.app.feature.goals.SavingsGoalsScreen
+import com.moneytask.app.feature.goals.SavingsGoalsViewModel
 import com.moneytask.app.feature.home.HomeScreen
 import com.moneytask.app.feature.home.HomeViewModel
 import com.moneytask.app.feature.insights.InsightsScreen
@@ -62,15 +68,19 @@ fun MoneyTaskAppShell(
     modifier: Modifier = Modifier,
     startDestinationRoute: String = TopLevelDestination.HOME.route,
     homeViewModel: HomeViewModel? = null,
-    insightsViewModel: InsightsViewModel = viewModel(),
+    insightsViewModel: InsightsViewModel? = null,
     navController: NavHostController = rememberNavController(),
 ) {
     val factory = remember(container) { MoneyTaskViewModelFactory(container) }
     val resolvedHomeViewModel = homeViewModel ?: viewModel(factory = factory)
+    val resolvedInsightsViewModel = insightsViewModel ?: viewModel(factory = factory)
     val tasksViewModel: TasksViewModel = viewModel(factory = factory)
     val activityViewModel: ActivityViewModel = viewModel(factory = factory)
     val accountsViewModel: AccountsViewModel = viewModel(factory = factory)
     val categoriesViewModel: CategoriesViewModel = viewModel(factory = factory)
+    val budgetsViewModel: BudgetsViewModel = viewModel(factory = factory)
+    val goalsViewModel: SavingsGoalsViewModel = viewModel(factory = factory)
+    val calendarViewModel: FinancialCalendarViewModel = viewModel(factory = factory)
     val morePrefsViewModel: MorePreferencesViewModel = viewModel(factory = factory)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -135,6 +145,16 @@ fun MoneyTaskAppShell(
                     onNavigateToActivity = { navigateTopLevel(TopLevelDestination.ACTIVITY) },
                     onNavigateToAccounts = {
                         navController.navigate(MoneyTaskRoutes.ACCOUNTS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToBudgets = {
+                        navController.navigate(MoneyTaskRoutes.BUDGETS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToGoals = {
+                        navController.navigate(MoneyTaskRoutes.SAVINGS_GOALS) {
                             launchSingleTop = true
                         }
                     },
@@ -203,12 +223,21 @@ fun MoneyTaskAppShell(
             }
 
             composable(TopLevelDestination.INSIGHTS.route) {
-                val state by insightsViewModel.uiState.collectAsStateWithLifecycle()
+                val state by resolvedInsightsViewModel.uiState.collectAsStateWithLifecycle()
                 InsightsScreen(
                     state = state,
-                    onSelectMode = insightsViewModel::selectMode,
-                    onSelectPeriod = insightsViewModel::selectPeriod,
+                    onSelectPeriod = resolvedInsightsViewModel::selectPeriod,
                     onOpenQuickAdd = { showQuickAddSheet = true },
+                    onNavigateToBudgets = {
+                        navController.navigate(MoneyTaskRoutes.BUDGETS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToGoals = {
+                        navController.navigate(MoneyTaskRoutes.SAVINGS_GOALS) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
 
@@ -223,6 +252,15 @@ fun MoneyTaskAppShell(
                                 launchSingleTop = true
                             }
                             MoreSection.CATEGORIES -> navController.navigate(MoneyTaskRoutes.CATEGORIES) {
+                                launchSingleTop = true
+                            }
+                            MoreSection.BUDGETS -> navController.navigate(MoneyTaskRoutes.BUDGETS) {
+                                launchSingleTop = true
+                            }
+                            MoreSection.SAVINGS_GOALS -> navController.navigate(MoneyTaskRoutes.SAVINGS_GOALS) {
+                                launchSingleTop = true
+                            }
+                            MoreSection.FINANCIAL_CALENDAR -> navController.navigate(MoneyTaskRoutes.CALENDAR) {
                                 launchSingleTop = true
                             }
                             else -> navController.navigate(MoneyTaskRoutes.moreDetail(section.id)) {
@@ -282,6 +320,45 @@ fun MoneyTaskAppShell(
                     onSetArchived = categoriesViewModel::setArchived,
                     onDeleteIfUnused = categoriesViewModel::deleteIfUnused,
                     onNavigateBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(MoneyTaskRoutes.BUDGETS) {
+                val state by budgetsViewModel.uiState.collectAsStateWithLifecycle()
+                BudgetsScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSaveBudget = budgetsViewModel::saveBudget,
+                    onDeleteBudget = budgetsViewModel::deleteBudget,
+                    onClearActionMessage = budgetsViewModel::clearActionMessage,
+                )
+            }
+
+            composable(MoneyTaskRoutes.SAVINGS_GOALS) {
+                val state by goalsViewModel.uiState.collectAsStateWithLifecycle()
+                SavingsGoalsScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onToggleShowArchived = goalsViewModel::toggleShowArchived,
+                    onSelectGoalForDetail = goalsViewModel::selectGoalForDetail,
+                    onSaveGoal = goalsViewModel::saveGoal,
+                    onAllocateManual = goalsViewModel::allocateManual,
+                    onTransferAndAllocate = goalsViewModel::transferAndAllocate,
+                    onSetGoalStatus = goalsViewModel::setGoalStatus,
+                    onDeleteGoal = goalsViewModel::deleteGoal,
+                    onClearActionMessage = goalsViewModel::clearActionMessage,
+                )
+            }
+
+            composable(MoneyTaskRoutes.CALENDAR) {
+                val state by calendarViewModel.uiState.collectAsStateWithLifecycle()
+                FinancialCalendarScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onPreviousMonth = calendarViewModel::previousMonth,
+                    onNextMonth = calendarViewModel::nextMonth,
+                    onJumpToToday = calendarViewModel::jumpToToday,
+                    onSelectDate = calendarViewModel::selectDate,
                 )
             }
 

@@ -17,9 +17,12 @@ import com.moneytask.app.data.mapper.toEntity
 import com.moneytask.app.domain.model.Account
 import com.moneytask.app.domain.model.AccountType
 import com.moneytask.app.domain.model.Budget
+import com.moneytask.app.domain.model.BudgetCalculator
+import com.moneytask.app.domain.model.BudgetEvaluation
 import com.moneytask.app.domain.model.Category
 import com.moneytask.app.domain.model.CategoryType
 import com.moneytask.app.domain.model.GoalAllocation
+import com.moneytask.app.domain.model.GoalStatus
 import com.moneytask.app.domain.model.ImportBatch
 import com.moneytask.app.domain.model.LedgerTransaction
 import com.moneytask.app.domain.model.MoneyTask
@@ -43,6 +46,7 @@ import com.moneytask.app.domain.repository.ImportBatchRepository
 import com.moneytask.app.domain.repository.LedgerRepository
 import com.moneytask.app.domain.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -1140,21 +1144,69 @@ class RoomBudgetRepository(
 ) : BudgetRepository {
 
     private val budgetDao = database.budgetDao()
+    private val categoryDao = database.categoryDao()
+    private val transactionDao = database.transactionDao()
 
     override fun observeBudgetsForRange(startDate: LocalDate, endDate: LocalDate): Flow<List<Budget>> =
         budgetDao.observeBudgetsWithSpent(startDate, endDate)
             .map { rows -> rows.map { it.toDomain() } }
             .flowOn(dispatchers.io)
 
+    override fun observeBudgets(): Flow<List<Budget>> =
+        budgetDao.observeAllRaw()
+            .map { rows -> rows.map { it.toDomain() } }
+            .flowOn(dispatchers.io)
+
+    override fun observeBudgetEvaluations(referenceDate: LocalDate): Flow<List<BudgetEvaluation>> =
+        combine(
+            budgetDao.observeAllRaw(),
+            transactionDao.observeFiltered(
+                startDate = null,
+                endDate = null,
+                accountId = null,
+                categoryId = null,
+                transactionType = TransactionType.EXPENSE,
+                searchPattern = null,
+                includeVoided = false,
+            ),
+        ) { budgetRows, expenseRows ->
+            val txs = expenseRows.map { it.toDomain() }
+            budgetRows.map { entity ->
+                BudgetCalculator.evaluate(entity.toDomain(), txs, referenceDate)
+            }
+        }.flowOn(dispatchers.io)
+
     override suspend fun upsertBudget(budget: Budget): AppResult<Unit> = withContext(dispatchers.io) {
         if (budget.limitPaise <= 0L) {
             return@withContext AppResult.Error("Budget limit must be positive")
         }
         try {
-            budgetDao.upsert(budget.toEntity())
+            database.withTransaction {
+                val category = categoryDao.getById(budget.categoryId)
+                    ?: throw IllegalArgumentException("Category not found")
+                require(category.categoryType == CategoryType.EXPENSE) {
+                    "Budgets can only track Expense categories"
+                }
+                val duplicate = budgetDao.getByKey(budget.categoryId, budget.period, budget.startDate)
+                require(duplicate == null || duplicate.id == budget.id) {
+                    "A ${budget.period.label.lowercase()} budget already exists for ${category.name} starting ${budget.startDate}"
+                }
+                budgetDao.upsert(budget.toEntity())
+            }
             AppResult.Success(Unit)
         } catch (t: Throwable) {
-            AppResult.Error("Unable to save budget", t)
+            AppResult.Error(t.message ?: "Unable to save budget", t)
+        }
+    }
+
+    override suspend fun deleteBudget(budgetId: String): AppResult<Unit> = withContext(dispatchers.io) {
+        try {
+            val count = database.withTransaction {
+                budgetDao.deleteById(budgetId)
+            }
+            if (count > 0) AppResult.Success(Unit) else AppResult.Error("Budget not found")
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to delete budget", t)
         }
     }
 }
@@ -1166,21 +1218,80 @@ class RoomGoalRepository(
 ) : GoalRepository {
 
     private val goalDao = database.savingsGoalDao()
+    private val accountDao = database.accountDao()
+    private val transactionDao = database.transactionDao()
 
     override fun observeGoals(): Flow<List<SavingsGoal>> =
         goalDao.observeGoalsWithAllocated()
             .map { rows -> rows.map { it.toDomain() } }
             .flowOn(dispatchers.io)
 
+    override fun observeAllocations(goalId: String): Flow<List<GoalAllocation>> =
+        goalDao.observeActiveAllocationsForGoal(goalId)
+            .map { rows -> rows.map { it.toDomain() } }
+            .flowOn(dispatchers.io)
+
     override suspend fun createGoal(goal: SavingsGoal): AppResult<Unit> = withContext(dispatchers.io) {
+        val cleanTitle = goal.title.trim()
+        if (cleanTitle.isEmpty()) {
+            return@withContext AppResult.Error("Goal title is required")
+        }
         if (goal.targetPaise <= 0L) {
             return@withContext AppResult.Error("Goal target must be positive")
         }
         try {
-            goalDao.insertGoal(goal.toEntity())
+            goalDao.insertGoal(goal.copy(title = cleanTitle).toEntity())
             AppResult.Success(Unit)
         } catch (t: Throwable) {
             AppResult.Error("Unable to create savings goal", t)
+        }
+    }
+
+    override suspend fun updateGoal(goal: SavingsGoal): AppResult<Unit> = withContext(dispatchers.io) {
+        val cleanTitle = goal.title.trim()
+        if (cleanTitle.isEmpty()) {
+            return@withContext AppResult.Error("Goal title is required")
+        }
+        if (goal.targetPaise <= 0L) {
+            return@withContext AppResult.Error("Goal target must be positive")
+        }
+        try {
+            database.withTransaction {
+                val existing = goalDao.getById(goal.id) ?: throw IllegalArgumentException("Savings goal not found")
+                val updated = goalDao.updateGoalFields(
+                    id = existing.id,
+                    title = cleanTitle,
+                    targetPaise = goal.targetPaise,
+                    deadline = goal.deadline,
+                    status = goal.status,
+                )
+                require(updated > 0) { "Savings goal update failed" }
+            }
+            AppResult.Success(Unit)
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to update savings goal", t)
+        }
+    }
+
+    override suspend fun updateGoalStatus(goalId: String, status: GoalStatus): AppResult<Unit> = withContext(dispatchers.io) {
+        try {
+            val updated = database.withTransaction {
+                goalDao.updateStatus(goalId, status)
+            }
+            if (updated > 0) AppResult.Success(Unit) else AppResult.Error("Savings goal not found")
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to update goal status", t)
+        }
+    }
+
+    override suspend fun deleteGoal(goalId: String): AppResult<Unit> = withContext(dispatchers.io) {
+        try {
+            val deleted = database.withTransaction {
+                goalDao.deleteById(goalId)
+            }
+            if (deleted > 0) AppResult.Success(Unit) else AppResult.Error("Savings goal not found")
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to delete goal", t)
         }
     }
 
@@ -1196,6 +1307,11 @@ class RoomGoalRepository(
             val now = clock.nowEpochMillis()
             val entity = database.withTransaction {
                 goalDao.getById(goalId) ?: throw IllegalArgumentException("Savings goal not found")
+                if (linkedTransactionId != null) {
+                    val tx = transactionDao.getById(linkedTransactionId)
+                        ?: throw IllegalArgumentException("Linked transaction not found")
+                    require(tx.voidedAt == null) { "Linked transaction is voided" }
+                }
                 val current = goalDao.getAllocatedSum(goalId)
                 require(current + amountPaise >= 0L) {
                     "Goal allocation cannot become negative"
@@ -1213,6 +1329,62 @@ class RoomGoalRepository(
             AppResult.Success(entity.toDomain())
         } catch (t: Throwable) {
             AppResult.Error(t.message ?: "Unable to record goal allocation", t)
+        }
+    }
+
+    override suspend fun transferAndAllocateToGoal(
+        goalId: String,
+        fromAccountId: String,
+        toAccountId: String,
+        amountPaise: Long,
+        transactionDate: LocalDate,
+        description: String,
+    ): AppResult<GoalAllocation> = withContext(dispatchers.io) {
+        if (amountPaise <= 0L) {
+            return@withContext AppResult.Error("Transfer amount must be positive")
+        }
+        if (fromAccountId == toAccountId) {
+            return@withContext AppResult.Error("Source and destination accounts must differ")
+        }
+        try {
+            val now = clock.nowEpochMillis()
+            val entity = database.withTransaction {
+                val goal = goalDao.getById(goalId) ?: throw IllegalArgumentException("Savings goal not found")
+                val from = accountDao.getById(fromAccountId)
+                    ?: throw IllegalArgumentException("Source account not found")
+                val to = accountDao.getById(toAccountId)
+                    ?: throw IllegalArgumentException("Destination account not found")
+                require(from.archivedAt == null && to.archivedAt == null) {
+                    "Archived accounts cannot be used for transfers"
+                }
+                val txId = UUID.randomUUID().toString()
+                val transferTx = TransactionEntity(
+                    id = txId,
+                    transactionType = TransactionType.TRANSFER,
+                    amountPaise = amountPaise,
+                    fromAccountId = fromAccountId,
+                    toAccountId = toAccountId,
+                    paymentMethod = PaymentMethod.BANK_TRANSFER,
+                    description = description.trim().ifEmpty { "Goal transfer: ${goal.title}" },
+                    transactionDate = transactionDate,
+                    createdAt = now,
+                    updatedAt = now,
+                    transferGroupId = UUID.randomUUID().toString(),
+                )
+                transactionDao.insert(transferTx)
+                val allocation = GoalAllocationEntity(
+                    id = UUID.randomUUID().toString(),
+                    goalId = goalId,
+                    amountPaise = amountPaise,
+                    linkedTransactionId = txId,
+                    createdAt = now,
+                )
+                goalDao.insertAllocation(allocation)
+                allocation
+            }
+            AppResult.Success(entity.toDomain())
+        } catch (t: Throwable) {
+            AppResult.Error(t.message ?: "Unable to transfer and allocate", t)
         }
     }
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased] — Phase 7: Financial Management & Integrity Audit (2026-12-16)
+### Added & Changed
+- Implemented pure-Kotlin Phase 7 planning & analytics calculators (`PlanningCalculators.kt`: `BudgetCalculator`, `InsightsCalculator`, `FinancialCalendarCalculator`) preserving `Long` integer paise storage/arithmetic and zero-transfer/opening-balance/void exclusion invariants, using `BigDecimal` intermediate scaling for overflow-safe utilization, savings rate, and rollover additions.
+- Extended `BudgetDao`, `SavingsGoalDao`, `BudgetRepository`, and `GoalRepository` (`RoomBudgetRepository`, `RoomGoalRepository`) on schema v4 with cycle/rollover budget evaluation, expense-category validation, void-safe goal allocation sums, SQL `UPDATE` goal edits (`updateGoalFields`, preventing `ON DELETE CASCADE` allocation loss), pause/achieve/archive/delete management, and atomic `transferAndAllocateToGoal`.
+- Implemented live UI modules:
+  - `BudgetsScreen` & `BudgetsViewModel`: Monthly/Weekly cycle limits, anchor start dates (days 28–31 & leap years), `NONE`/`CARRY_UNUSED`/algebraic `CARRY_ALL` rollover policies, rollover delta chips, archived category name preservation, and delete confirmation.
+  - `SavingsGoalsScreen` & `SavingsGoalsViewModel`: Net worth vs Earmarked vs Unallocated integrity summary, manual Earmark/Release and atomic `Transfer & Earmark` sheet, goal detail allocation history, and Pause/Achieve/Archive/Delete controls.
+  - `FinancialCalendarScreen` & `FinancialCalendarViewModel`: Month navigator, Mon–Sun dot-annotated cashflow/task grid, and selected-day transaction + obligation agenda (accounting completed-unpaid and partial remaining obligations).
+  - Real `InsightsScreen` & `InsightsViewModel` (replacing Phase 3 preview placeholders): 5 period filters, Income/Expense/Net Cashflow/Savings Rate (`N/A` on zero income, unclamped negative/`>100%`), Top Spending Categories breakdown, 6-Month Cashflow Trend `Canvas` bar chart, Budget Performance, and Savings Goal Allocation summary.
+  - Updated `HomeScreen` & `HomeViewModel` with live `Budgets & Savings Goals` summary card and archived category label support.
+- Closed Phase 6 cleanly (`0a86e9ccfbf3bcebe1d32895e12520e6675f7708`, parent Phase 5 `b069af9f1f23405f2834b297c8ac217602bcde83`) after actual Android emulator cold-reboot (`adb reboot` -> `BOOT_COMPLETED` -> `TaskBootAndUpdateReceiver` -> `TaskReminderWorker` `SUCCESS`) verification.
+- Verified Phase 7 audit with 47 JVM unit tests (`testDebugUnitTest`), 12 connected Android tests (`connectedDebugAndroidTest` on `arf_api34` incl. SQLCipher Phase 7 close/reopen test), `lintDebug` (0 errors, 8 intentional dependency version warnings), `assembleDebug`, post-fix emulator walkthrough screenshots (`p7_audit_budgets.png`–`p7_audit_home.png`), zero `Float`/`Double` in `domain`/`data`, and runtime logcat audit (`0` sensitive financial entries).
+
 ## [Unreleased] — Phase 6: Task & Notification Engine (2026-12-15)
 ### Added & Changed
 - Upgraded Room schema to version 4 (`4.json`) via non-destructive `DatabaseMigrations.MIGRATION_3_4`, adding `archived_at` (with `index_money_tasks_archived_at`), `reminder_days_before`, and `last_reminded_stage` on `money_tasks`, plus `reminder_days_before` on `recurring_rules`.

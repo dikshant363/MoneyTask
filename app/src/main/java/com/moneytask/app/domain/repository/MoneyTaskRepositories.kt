@@ -4,9 +4,11 @@ import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.domain.model.Account
 import com.moneytask.app.domain.model.AccountType
 import com.moneytask.app.domain.model.Budget
+import com.moneytask.app.domain.model.BudgetEvaluation
 import com.moneytask.app.domain.model.Category
 import com.moneytask.app.domain.model.CategoryType
 import com.moneytask.app.domain.model.GoalAllocation
+import com.moneytask.app.domain.model.GoalStatus
 import com.moneytask.app.domain.model.ImportBatch
 import com.moneytask.app.domain.model.LedgerTransaction
 import com.moneytask.app.domain.model.MoneyTask
@@ -194,16 +196,31 @@ interface TaskRepository {
 
 interface BudgetRepository {
     fun observeBudgetsForRange(startDate: LocalDate, endDate: LocalDate): Flow<List<Budget>>
+    fun observeBudgets(): Flow<List<Budget>>
+    fun observeBudgetEvaluations(referenceDate: LocalDate): Flow<List<BudgetEvaluation>>
     suspend fun upsertBudget(budget: Budget): AppResult<Unit>
+    suspend fun deleteBudget(budgetId: String): AppResult<Unit>
 }
 
 interface GoalRepository {
     fun observeGoals(): Flow<List<SavingsGoal>>
+    fun observeAllocations(goalId: String): Flow<List<GoalAllocation>>
     suspend fun createGoal(goal: SavingsGoal): AppResult<Unit>
+    suspend fun updateGoal(goal: SavingsGoal): AppResult<Unit>
+    suspend fun updateGoalStatus(goalId: String, status: GoalStatus): AppResult<Unit>
+    suspend fun deleteGoal(goalId: String): AppResult<Unit>
     suspend fun recordAllocation(
         goalId: String,
         amountPaise: Long,
         linkedTransactionId: String? = null,
+    ): AppResult<GoalAllocation>
+    suspend fun transferAndAllocateToGoal(
+        goalId: String,
+        fromAccountId: String,
+        toAccountId: String,
+        amountPaise: Long,
+        transactionDate: LocalDate,
+        description: String = "",
     ): AppResult<GoalAllocation>
 }
 

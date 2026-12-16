@@ -51,16 +51,18 @@
 ## 3. Navigation & Screen Inventory (Updated through Phase 6)
 - **Bottom Navigation (`MoneyTaskBottomBar`):** `Home`, `Tasks`, `Activity`, `Insights`, `More` (`launchSingleTop = true`, `restoreState = true`, `popUpTo(startDestination) { saveState = true }`).
 - **Top-Bar Primary Quick-Add (`PrimaryTopBarAddButton`):** Placed directly in `MoneyTaskTopBar` on top-level tabs, `AccountsScreen`, and `CategoriesScreen` (replacing the bottom-right overlay FAB to resolve `T-304` list/row overlap). Opens `QuickAddSheet` routing `Add Expense`, `Add Income`, `Transfer Between Accounts`, and `New Money Task`.
-- **Live Phase 5–6 Screens & Components:**
-  1. `HomeScreen` + `HomeViewModel` (ledger-derived Net Worth across active accounts, eye mask toggle, explicitly labeled current-month Income/Expense totals excluding transfers & opening balances, real `Obligations & Tasks` summary card showing overdue/upcoming unpaid totals and due items while excluding goal allocations, quick action chips, live active accounts list, recent 5 ledger entries, storage status card).
-  2. `TasksScreen` + `TasksViewModel` + `TaskPaymentSheet` (live Room-backed `Pending`, `Overdue`, `Today`, `Upcoming`, `Completed`, `All`, `Archived` filters; search; API 33+ notification permission banner with settings/grant actions and graceful denial fallback; visually distinct `Completed` workflow status vs `Unpaid`/`Partially paid`/`Paid`/`No payment` badges; expandable `TaskDetailSheet` showing expected/paid/remaining breakdown, linked payment transaction audit history + Void Payment confirmation, Edit, Complete/Reopen, Cancel, Archive/Unarchive; `RecurringRulesSheet` with pause/resume, delete keeping history, and idempotent `Check Due Now`).
-  3. `TaskEditorScreen` + `TaskEditorViewModel` (title, notes, `TaskType` selector, `Expected amount (₹)` validated via `PaiseParser`, default expense category, `Today`/`Tomorrow`/`+7 days`/`DatePickerDialog` due date, priority, `ReminderOffset` WorkManager schedule selector with honest deferability copy, recurring `Daily`/`Weekly`/`Monthly`/`Yearly` + interval + optional end date).
-  4. `ActivityScreen` + `ActivityViewModel` (live Room ledger grouped by date, search by note/UPI ref, type chips, filter bottom sheet w/ clickable `Include voided entries` row, detail sheet w/ `Edit` & `Void`, linked-task edit guard).
+- **Live Phase 5–7 Screens & Components:**
+  1. `HomeScreen` + `HomeViewModel` (ledger-derived Net Worth across active accounts, eye mask toggle, explicitly labeled current-month Income/Expense summary excluding transfers & opening balances, real `Obligations & Tasks` summary card, live `Budgets & Savings Goals` snapshot card, quick action chips, live active accounts list, recent 5 ledger entries, storage status card).
+  2. `TasksScreen` + `TasksViewModel` + `TaskPaymentSheet`.
+  3. `TaskEditorScreen` + `TaskEditorViewModel`.
+  4. `ActivityScreen` + `ActivityViewModel`.
   5. `TransactionEditorScreen` + `TransactionEditorViewModel` + `NumericAmountKeypad`.
   6. `AccountsScreen`, `AccountDetailScreen`, `CategoriesScreen`.
-  7. `MoreScreen` + `MorePreferencesViewModel` (Theme mode + live `Task Reminders & Privacy` DataStore switches: `Bill & obligation reminders`, `Overdue alerts`, `Hide amounts in notifications`; routes `Accounts` & `Categories` live, with `Budgets`..`About` pending Phases 7–11).
-- **Phase 3 Shells Remaining:**
-  8. `InsightsScreen` + `InsightsViewModel` (Phase 7).
+  7. `BudgetsScreen` + `BudgetsViewModel` (active cycle summary, Monthly/Weekly anchored budgets, Rollover policy selector & delta badges, progress bars, edit/delete confirmation).
+  8. `SavingsGoalsScreen` + `SavingsGoalsViewModel` (`Wealth Allocation Integrity` Net Worth / Earmarked / Unallocated summary, manual Earmark/Release & atomic `Transfer & Earmark` sheet, goal detail allocation audit log, status transitions, delete confirmation).
+  9. `FinancialCalendarScreen` + `FinancialCalendarViewModel` (month summary, Mon–Sun dot-annotated calendar grid, daily cashflow & obligations agenda).
+  10. `InsightsScreen` + `InsightsViewModel` (5 time windows, Income vs Expense & Savings Rate w/ honest `N/A` on zero income, Top Spending Categories, 6-Month Cashflow Trend `Canvas` bar chart, Budget Performance, Savings Goals & Wealth Allocation, historical opening-balance disclosure).
+  11. `MoreScreen` + `MorePreferencesViewModel` (Theme mode + live `Task Reminders & Privacy` DataStore switches; routes `Accounts`, `Categories`, `Budgets`, `Savings goals`, and `Financial calendar` live, with `Backup and restore`..`About` pending Phases 8–11).
 
 ---
 

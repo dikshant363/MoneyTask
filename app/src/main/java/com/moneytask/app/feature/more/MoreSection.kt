@@ -36,7 +36,7 @@ enum class MoreSection(
     BUDGETS(
         id = "budgets",
         title = "Budgets",
-        subtitle = "Monthly & weekly spending limits",
+        subtitle = "Monthly & weekly spending limits with rollover",
         targetPhase = "Phase 7",
         icon = Icons.Outlined.PieChart,
     ),
@@ -50,7 +50,7 @@ enum class MoreSection(
     FINANCIAL_CALENDAR(
         id = "calendar",
         title = "Financial calendar",
-        subtitle = "Upcoming bills, obligations & daily totals",
+        subtitle = "Upcoming bills, obligations & daily cashflow",
         targetPhase = "Phase 7",
         icon = Icons.Outlined.CalendarMonth,
     ),

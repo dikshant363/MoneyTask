@@ -29,6 +29,25 @@ data class BudgetWithSpentRow(
 @Dao
 interface BudgetDao {
 
+    @Query("SELECT * FROM budgets ORDER BY start_date DESC, category_id ASC")
+    fun observeAllRaw(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): BudgetEntity?
+
+    @Query(
+        """
+        SELECT * FROM budgets
+        WHERE category_id = :categoryId AND period = :period AND start_date = :startDate
+        LIMIT 1
+        """,
+    )
+    suspend fun getByKey(
+        categoryId: String,
+        period: BudgetPeriod,
+        startDate: LocalDate,
+    ): BudgetEntity?
+
     @Query(
         """
         SELECT b.id, b.category_id, b.limit_paise, b.currency_code, b.period, b.start_date, b.rollover_policy,
@@ -52,6 +71,9 @@ interface BudgetDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: BudgetEntity)
+
+    @Query("DELETE FROM budgets WHERE id = :id")
+    suspend fun deleteById(id: String): Int
 }
 
 data class SavingsGoalWithAllocatedRow(
@@ -70,16 +92,42 @@ interface SavingsGoalDao {
     @Query(
         """
         SELECT g.*,
-               COALESCE(SUM(a.amount_paise), 0) AS allocated_paise
+               COALESCE(SUM(CASE
+                   WHEN a.id IS NOT NULL AND (a.linked_transaction_id IS NULL OR t.voided_at IS NULL)
+                   THEN a.amount_paise ELSE 0
+               END), 0) AS allocated_paise
         FROM savings_goals g
         LEFT JOIN goal_allocations a ON a.goal_id = g.id
+        LEFT JOIN transactions t ON a.linked_transaction_id = t.id
         GROUP BY g.id
         ORDER BY g.title ASC
         """,
     )
     fun observeGoalsWithAllocated(): Flow<List<SavingsGoalWithAllocatedRow>>
 
-    @Query("SELECT COALESCE(SUM(amount_paise), 0) FROM goal_allocations WHERE goal_id = :goalId")
+    @Query(
+        """
+        SELECT a.*
+        FROM goal_allocations a
+        LEFT JOIN transactions t ON a.linked_transaction_id = t.id
+        WHERE a.goal_id = :goalId
+          AND (a.linked_transaction_id IS NULL OR t.voided_at IS NULL)
+        ORDER BY a.created_at DESC
+        """,
+    )
+    fun observeActiveAllocationsForGoal(goalId: String): Flow<List<GoalAllocationEntity>>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(CASE
+            WHEN a.id IS NOT NULL AND (a.linked_transaction_id IS NULL OR t.voided_at IS NULL)
+            THEN a.amount_paise ELSE 0
+        END), 0)
+        FROM goal_allocations a
+        LEFT JOIN transactions t ON a.linked_transaction_id = t.id
+        WHERE a.goal_id = :goalId
+        """,
+    )
     suspend fun getAllocatedSum(goalId: String): Long
 
     @Query("SELECT * FROM savings_goals WHERE id = :id LIMIT 1")
@@ -87,6 +135,30 @@ interface SavingsGoalDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGoal(goal: SavingsGoalEntity)
+
+    @Query(
+        """
+        UPDATE savings_goals
+        SET title = :title,
+            target_paise = :targetPaise,
+            deadline = :deadline,
+            status = :status
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateGoalFields(
+        id: String,
+        title: String,
+        targetPaise: Long,
+        deadline: LocalDate?,
+        status: GoalStatus,
+    ): Int
+
+    @Query("UPDATE savings_goals SET status = :status WHERE id = :id")
+    suspend fun updateStatus(id: String, status: GoalStatus): Int
+
+    @Query("DELETE FROM savings_goals WHERE id = :id")
+    suspend fun deleteById(id: String): Int
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAllocation(allocation: GoalAllocationEntity)

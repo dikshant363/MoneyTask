@@ -8,11 +8,14 @@ import com.moneytask.app.core.common.ClockProvider
 import com.moneytask.app.core.common.DispatcherProvider
 import com.moneytask.app.core.database.MoneyTaskDatabase
 import com.moneytask.app.data.repository.RoomAccountRepository
+import com.moneytask.app.data.repository.RoomBudgetRepository
 import com.moneytask.app.data.repository.RoomCategoryRepository
+import com.moneytask.app.data.repository.RoomGoalRepository
 import com.moneytask.app.data.repository.RoomLedgerRepository
 import com.moneytask.app.domain.model.AccountType
+import com.moneytask.app.domain.model.InsightsCalculator
+import com.moneytask.app.domain.model.InsightsPeriod
 import com.moneytask.app.domain.model.PaymentMethod
-import com.moneytask.app.feature.insights.InsightsPeriodPreview
 import com.moneytask.app.feature.insights.InsightsViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -131,12 +134,42 @@ class ActivityAndInsightsViewModelTest {
     }
 
     @Test
-    fun `insights view model preserves zero figures in empty mode and switches period`() {
-        val vm = InsightsViewModel()
-        assertEquals(0L, vm.uiState.value.incomePaise)
-        assertEquals(0L, vm.uiState.value.expensePaise)
+    fun `insights view model aggregates real ledger cashflow excludes transfers and formats savings rate`() = runTest {
+        categoryRepo.seedDefaultCategories()
+        val budgetRepo = RoomBudgetRepository(db, dispatchers)
+        val goalRepo = RoomGoalRepository(db, fixedClock, dispatchers)
+        val vm = InsightsViewModel(
+            ledgerRepository = ledgerRepo,
+            categoryRepository = categoryRepo,
+            budgetRepository = budgetRepo,
+            goalRepository = goalRepo,
+            accountRepository = accountRepo,
+            clock = fixedClock,
+        )
 
-        vm.selectPeriod(InsightsPeriodPreview.THREE_MONTHS)
-        assertEquals(InsightsPeriodPreview.THREE_MONTHS, vm.uiState.value.selectedPeriod)
+        assertEquals(0L, vm.uiState.value.summary?.incomePaise)
+        assertEquals(0L, vm.uiState.value.summary?.expensePaise)
+        assertNull(vm.uiState.value.summary?.savingsRateBasisPoints)
+        assertEquals("N/A", InsightsCalculator.formatBasisPointsPercent(vm.uiState.value.summary?.savingsRateBasisPoints))
+
+        val bank = (accountRepo.createAccount("HDFC", AccountType.BANK, openingAmountPaise = 1_000_000L) as AppResult.Success).value
+        val cash = (accountRepo.createAccount("Cash", AccountType.CASH, openingAmountPaise = 100_000L) as AppResult.Success).value
+        ledgerRepo.recordIncomeOrExpense(true, 1_000_000L, bank.id, "cat_inc_salary", LocalDate.of(2026, 12, 2))
+        ledgerRepo.recordIncomeOrExpense(false, 250_000L, bank.id, "cat_exp_food", LocalDate.of(2026, 12, 10))
+        ledgerRepo.recordIncomeOrExpense(false, 100_000L, bank.id, "cat_exp_utilities", LocalDate.of(2026, 11, 20))
+        ledgerRepo.transferBetweenAccounts(bank.id, cash.id, 300_000L, LocalDate.of(2026, 12, 11))
+
+        val decSummary = vm.uiState.value.summary!!
+        assertEquals(1_000_000L, decSummary.incomePaise)
+        assertEquals(250_000L, decSummary.expensePaise)
+        assertEquals(750_000L, decSummary.netCashflowPaise)
+        assertEquals(7500L, decSummary.savingsRateBasisPoints) // 75.0%
+        assertEquals("75.0%", InsightsCalculator.formatBasisPointsPercent(decSummary.savingsRateBasisPoints))
+        assertEquals(1, decSummary.categoryBreakdown.size)
+        assertEquals("Food", decSummary.categoryBreakdown.first().categoryName)
+
+        vm.selectPeriod(InsightsPeriod.THREE_MONTHS)
+        assertEquals(InsightsPeriod.THREE_MONTHS, vm.uiState.value.selectedPeriod)
+        assertEquals(350_000L, vm.uiState.value.summary?.expensePaise)
     }
 }

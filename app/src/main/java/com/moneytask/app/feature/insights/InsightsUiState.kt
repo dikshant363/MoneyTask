@@ -1,19 +1,14 @@
 package com.moneytask.app.feature.insights
 
 import androidx.compose.runtime.Immutable
-import com.moneytask.app.ui.components.UiShellStateMode
-
-enum class InsightsPeriodPreview(val label: String) {
-    THIS_MONTH("This month"),
-    LAST_MONTH("Last month"),
-    THREE_MONTHS("3 months"),
-}
+import com.moneytask.app.domain.model.InsightsPeriod
+import com.moneytask.app.domain.model.InsightsSummary
 
 @Immutable
 data class InsightsUiState(
-    val mode: UiShellStateMode = UiShellStateMode.EMPTY,
-    val selectedPeriod: InsightsPeriodPreview = InsightsPeriodPreview.THIS_MONTH,
-    val incomePaise: Long = 0L,
-    val expensePaise: Long = 0L,
-    val netPaise: Long = 0L,
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null,
+    val selectedPeriod: InsightsPeriod = InsightsPeriod.THIS_MONTH,
+    val summary: InsightsSummary? = null,
+    val budgetCategoryNames: Map<String, String> = emptyMap(),
 )

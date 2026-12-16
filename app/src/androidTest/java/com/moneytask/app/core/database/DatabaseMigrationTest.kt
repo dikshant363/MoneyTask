@@ -4,12 +4,20 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.core.common.ClockProvider
 import com.moneytask.app.core.common.DefaultDispatcherProvider
 import com.moneytask.app.core.security.DatabaseKeyManager
 import com.moneytask.app.data.repository.RoomAccountRepository
+import com.moneytask.app.data.repository.RoomBudgetRepository
 import com.moneytask.app.data.repository.RoomCategoryRepository
+import com.moneytask.app.data.repository.RoomGoalRepository
+import com.moneytask.app.data.repository.RoomLedgerRepository
 import com.moneytask.app.domain.model.AccountType
+import com.moneytask.app.domain.model.Budget
+import com.moneytask.app.domain.model.BudgetPeriod
+import com.moneytask.app.domain.model.RolloverPolicy
+import com.moneytask.app.domain.model.SavingsGoal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -249,5 +257,97 @@ class DatabaseMigrationTest {
             assertEquals(true, cursor.isNull(1))
         }
         migratedDb.close()
+    }
+
+    @Test
+    fun encryptedSqlCipherPhase7BudgetsAndGoalAllocationsReconcileAcrossReopen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val tempDbName = "test_encrypted_phase7_reopen.db"
+        context.deleteDatabase(tempDbName)
+
+        val fixedDate = LocalDate.of(2026, 2, 15)
+        val clock = object : ClockProvider {
+            override fun nowInstant(): Instant = Instant.ofEpochMilli(1_771_150_000_000L)
+            override fun today(): LocalDate = fixedDate
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+        }
+        val dispatchers = DefaultDispatcherProvider()
+
+        val dbKey1 = keyManager.getOrCreateDatabasePassphrase()
+        val db1 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey1))
+            .build()
+
+        val linkedTxId: String
+        try {
+            val accRepo = RoomAccountRepository(db1, clock, dispatchers)
+            val catRepo = RoomCategoryRepository(db1, clock, dispatchers)
+            val ledgerRepo = RoomLedgerRepository(db1, clock, dispatchers)
+            val budgetRepo = RoomBudgetRepository(db1, dispatchers)
+            val goalRepo = RoomGoalRepository(db1, clock, dispatchers)
+
+            catRepo.seedDefaultCategories()
+            val bank = (accRepo.createAccount("HDFC", AccountType.BANK, openingAmountPaise = 1_000_000L) as AppResult.Success).value
+            val savings = (accRepo.createAccount("Liquid", AccountType.SAVINGS, openingAmountPaise = 0L) as AppResult.Success).value
+
+            budgetRepo.upsertBudget(
+                Budget(
+                    id = "b-food-enc",
+                    categoryId = "cat_exp_food",
+                    limitPaise = 100_000L,
+                    period = BudgetPeriod.MONTHLY,
+                    startDate = LocalDate.of(2026, 1, 1),
+                    rolloverPolicy = RolloverPolicy.CARRY_ALL,
+                ),
+            )
+            ledgerRepo.recordIncomeOrExpense(false, 40_000L, bank.id, "cat_exp_food", LocalDate.of(2026, 1, 12))
+            ledgerRepo.recordIncomeOrExpense(false, 20_000L, bank.id, "cat_exp_food", LocalDate.of(2026, 2, 10))
+
+            goalRepo.createGoal(SavingsGoal("g-vac", "Vacation", targetPaise = 800_000L))
+            val transferAlloc = (goalRepo.transferAndAllocateToGoal(
+                goalId = "g-vac",
+                fromAccountId = bank.id,
+                toAccountId = savings.id,
+                amountPaise = 300_000L,
+                transactionDate = fixedDate,
+            ) as AppResult.Success).value
+            linkedTxId = transferAlloc.linkedTransactionId!!
+            goalRepo.recordAllocation("g-vac", 100_000L)
+        } finally {
+            db1.close()
+        }
+
+        val dbKey2 = keyManager.getOrCreateDatabasePassphrase()
+        val db2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, tempDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey2))
+            .build()
+        try {
+            val accRepo2 = RoomAccountRepository(db2, clock, dispatchers)
+            val ledgerRepo2 = RoomLedgerRepository(db2, clock, dispatchers)
+            val budgetRepo2 = RoomBudgetRepository(db2, dispatchers)
+            val goalRepo2 = RoomGoalRepository(db2, clock, dispatchers)
+
+            // Net worth = 10,000 - 400 - 200 = ₹9,400 (goal allocations do not double count)
+            assertEquals(940_000L, accRepo2.observeNetWorthPaise().first())
+
+            // Feb Food budget: Jan surplus +60k -> Feb effective limit 160k, spent 20k, remaining 140k
+            val eval = budgetRepo2.observeBudgetEvaluations(fixedDate).first().single()
+            assertEquals(60_000L, eval.rolloverDeltaPaise)
+            assertEquals(160_000L, eval.effectiveLimitPaise)
+            assertEquals(20_000L, eval.spentPaise)
+            assertEquals(140_000L, eval.remainingPaise)
+
+            // Vacation goal = 300k transfer + 100k manual = 400k
+            assertEquals(400_000L, goalRepo2.observeGoals().first().single().allocatedPaise)
+
+            // Voiding linked transfer after reopen drops active goal total to 100k; net worth still 940k
+            ledgerRepo2.voidTransaction(linkedTxId, "Reconcile void")
+            assertEquals(100_000L, goalRepo2.observeGoals().first().single().allocatedPaise)
+            assertEquals(940_000L, accRepo2.observeNetWorthPaise().first())
+        } finally {
+            db2.close()
+            context.deleteDatabase(tempDbName)
+        }
     }
 }

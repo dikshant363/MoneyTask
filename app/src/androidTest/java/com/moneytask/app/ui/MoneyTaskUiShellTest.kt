@@ -122,18 +122,26 @@ class MoneyTaskUiShellTest {
 
         // Navigate to Insights
         composeRule.onNodeWithContentDescription("Financial insights").performClick()
-        composeRule.onNodeWithText("No financial insights yet").assertIsDisplayed()
+        composeRule.onNodeWithText("No income or expenses in this month").assertIsDisplayed()
 
-        // Navigate to More -> Dark theme -> Real Categories -> Back -> Placeholder Budgets -> Back
+        // Navigate to More -> Dark theme -> Real Categories -> Back -> Real Budgets -> Back -> Placeholder Backup
         composeRule.onNodeWithContentDescription("More tools and settings").performClick()
         composeRule.onNodeWithContentDescription("Select Dark theme").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Categories"))
         composeRule.onNodeWithText("Categories").performClick()
         composeRule.onNodeWithText("Food").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Back").performClick()
 
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Budgets"))
         composeRule.onNodeWithText("Budgets").performClick()
-        composeRule.onNodeWithText("Scheduled: Phase 7").assertIsDisplayed()
+        composeRule.onNodeWithText("No budgets configured yet").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Backup and restore"))
+        composeRule.onNodeWithText("Backup and restore").performClick()
+        composeRule.onNodeWithText("Scheduled: Phase 8").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back to More").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Appearance preview"))
         composeRule.onNodeWithText("Appearance preview").assertIsDisplayed()
     }
 
@@ -297,7 +305,7 @@ class MoneyTaskUiShellTest {
         composeRule.onNodeWithText("Payment History (2)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("₹500 · UPI").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("₹1,000 · UPI").performScrollTo().assertIsDisplayed()
-        pressBack()
+        composeRule.onNodeWithText("Close").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         // Navigate Home and confirm net worth reconciled: 10000 - 1500 = ₹8,500 & unpaid total = ₹0
@@ -322,5 +330,93 @@ class MoneyTaskUiShellTest {
         }
         composeRule.onNodeWithText("₹1,25,000").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Total balance ₹1,25,000").assertIsDisplayed()
+    }
+
+    @Test
+    fun phase7BudgetsGoalsCalendarAndInsightsWorkEndToEnd() {
+        runBlocking {
+            val bank = (testContainer.accountRepository.createAccount(
+                "HDFC",
+                com.moneytask.app.domain.model.AccountType.BANK,
+                openingAmountPaise = 2_000_000L,
+            ) as com.moneytask.app.core.common.AppResult.Success).value
+            testContainer.ledgerRepository.recordIncomeOrExpense(
+                isIncome = true,
+                amountPaise = 1_000_000L,
+                accountId = bank.id,
+                categoryId = "cat_inc_salary",
+                transactionDate = fixedClock.today(),
+                description = "Monthly Salary",
+            )
+            testContainer.ledgerRepository.recordIncomeOrExpense(
+                isIncome = false,
+                amountPaise = 150_000L,
+                accountId = bank.id,
+                categoryId = "cat_exp_food",
+                transactionDate = fixedClock.today(),
+                description = "Dinner",
+            )
+        }
+
+        composeRule.setContent {
+            MoneyTaskTheme(themeMode = ThemeMode.LIGHT) {
+                MoneyTaskAppShell(
+                    container = testContainer,
+                    themeMode = ThemeMode.LIGHT,
+                    onSelectThemeMode = {},
+                )
+            }
+        }
+
+        // Open More -> Budgets -> Create ₹5,000 Food budget -> verify ₹1,500 spent & ₹3,500 left
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Budgets"))
+        composeRule.onNodeWithText("Budgets").performClick()
+        composeRule.onNodeWithText("Create budget").performClick()
+        composeRule.onNodeWithText("Food").performScrollTo().performClick()
+        composeRule.onNodeWithText("Budget limit (₹)").performScrollTo().performTextInput("5000")
+        composeRule.onNodeWithText("Save Budget").performScrollTo().performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Spent ₹1,500 of ₹5,000").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Left ₹3,500").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+
+        // Open More -> Savings goals -> Create ₹20,000 Vacation goal & allocate ₹4,000 without altering net worth
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Savings goals"))
+        composeRule.onNodeWithText("Savings goals").performClick()
+        composeRule.onNodeWithText("New goal").performClick()
+        composeRule.onNodeWithText("Goal title").performScrollTo().performTextInput("Vacation")
+        composeRule.onNodeWithText("Target amount (₹)").performScrollTo().performTextInput("20000")
+        composeRule.onNodeWithText("Save Goal").performScrollTo().performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Vacation").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Allocate / Transfer").performScrollTo().performClick()
+        composeRule.onNodeWithText("Amount (₹)").performScrollTo().performTextInput("4000")
+        composeRule.onNodeWithText("Confirm").performScrollTo().performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("₹4,000 / ₹20,000 (20%)").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+
+        // Open More -> Financial calendar -> verify day 13 summary
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Financial calendar"))
+        composeRule.onNodeWithText("Financial calendar").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("13").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Dinner"))
+        composeRule.onNodeWithText("Dinner").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+
+        // Open Insights tab -> verify live Savings rate 85.0%, Food (1), and Budget/Goal cards
+        composeRule.onNodeWithContentDescription("Financial insights").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("85.0%").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("85.0%").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Food (1)"))
+        composeRule.onNodeWithText("Food (1)").assertIsDisplayed()
     }
 }

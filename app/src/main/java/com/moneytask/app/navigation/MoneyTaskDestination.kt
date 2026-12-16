@@ -62,6 +62,9 @@ object MoneyTaskRoutes {
     const val ACCOUNTS = "accounts"
     const val ACCOUNT_DETAIL_PATTERN = "accounts/detail/{accountId}"
     const val CATEGORIES = "categories"
+    const val BUDGETS = "budgets"
+    const val SAVINGS_GOALS = "goals"
+    const val CALENDAR = "calendar"
     const val TRANSACTION_EDITOR_PATTERN = "transaction/editor?mode={mode}&txId={txId}"
     const val TASK_EDITOR_PATTERN = "tasks/editor?taskId={taskId}"
 

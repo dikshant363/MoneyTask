@@ -8,11 +8,14 @@ import com.moneytask.app.core.common.ClockProvider
 import com.moneytask.app.core.common.DispatcherProvider
 import com.moneytask.app.core.database.MoneyTaskDatabase
 import com.moneytask.app.data.repository.RoomAccountRepository
+import com.moneytask.app.data.repository.RoomBudgetRepository
 import com.moneytask.app.data.repository.RoomCategoryRepository
 import com.moneytask.app.data.repository.RoomGoalRepository
 import com.moneytask.app.data.repository.RoomLedgerRepository
 import com.moneytask.app.data.repository.RoomTaskRepository
 import com.moneytask.app.domain.model.AccountType
+import com.moneytask.app.domain.model.Budget
+import com.moneytask.app.domain.model.BudgetPeriod
 import com.moneytask.app.domain.model.SavingsGoal
 import com.moneytask.app.domain.model.TaskPriority
 import com.moneytask.app.domain.model.TaskType
@@ -88,7 +91,8 @@ class HomeViewModelTest {
     @Test
     fun `dashboard reconciles net worth period income expenses obligations and excludes goal allocations`() = runTest {
         categoryRepo.seedDefaultCategories()
-        val vm = HomeViewModel(accountRepo, categoryRepo, ledgerRepo, taskRepo, fixedClock)
+        val budgetRepo = RoomBudgetRepository(db, dispatchers)
+        val vm = HomeViewModel(accountRepo, categoryRepo, ledgerRepo, taskRepo, fixedClock, budgetRepo, goalRepo)
 
         assertFalse(vm.uiState.value.isLoading)
         assertEquals(0L, vm.uiState.value.totalBalancePaise)
@@ -131,6 +135,9 @@ class HomeViewModelTest {
 
         goalRepo.createGoal(SavingsGoal("g-1", "Emergency Fund", 500_000L))
         goalRepo.recordAllocation("g-1", 50_000L, null)
+        budgetRepo.upsertBudget(
+            Budget("b-groc", "cat_exp_groceries", 300_000L, period = BudgetPeriod.MONTHLY, startDate = fixedDate.withDayOfMonth(1)),
+        )
 
         val state = vm.uiState.value
         assertEquals(1_400_000L, state.totalBalancePaise) // 10k + 2k + 5k - 1.2k - 0.8k - 1k task payment
@@ -142,6 +149,9 @@ class HomeViewModelTest {
         assertEquals(300_000L, state.unpaidObligationsTotalPaise) // 100k + (300k - 100k)
         assertEquals(1, state.partiallyPaidCount)
         assertEquals(1, state.recentlyCompletedTasks.size)
+        assertEquals(1, state.budgetEvaluations.size)
+        assertEquals(120_000L, state.budgetEvaluations.first().spentPaise)
+        assertEquals(50_000L, state.totalEarmarkedGoalsPaise)
 
         vm.toggleBalanceVisibility()
         assertTrue(vm.uiState.value.isBalanceHidden)

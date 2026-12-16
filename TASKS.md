@@ -63,10 +63,10 @@
 ## Phase 7 — Financial Management (Budgets, Goals, Calendar, Insights)
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
 |---|---|---|---|---|---|---|
-| T-701 | Implement `Budget` engine & screen (monthly/weekly, rollover, category progress) | P1 | T-501 | Budget spent/remaining calculations verified by unit tests | NOT_STARTED | — |
-| T-702 | Implement `SavingsGoal` & `GoalAllocation` (earmark without double-counting) | P1 | T-501 | Goal progress never inflates net worth or account cash balances | NOT_STARTED | — |
-| T-703 | Implement `Insights` charts (Income vs Expense, Category donut/bars, Monthly trends, Savings rate) | P0/P1 | T-501 | Charts reflect real Room queries and handle empty states | NOT_STARTED | — |
-| T-704 | Implement `Calendar` screen plotting due tasks, upcoming bills, and daily cashflow | P1 | T-601, T-501 | Calendar displays accurate daily obligations & transactions | NOT_STARTED | — |
+| T-701 | Implement `Budget` engine & screen (monthly/weekly, rollover, category progress) | P1 | T-501 | Budget spent/remaining calculations verified by unit tests | VERIFIED | `BudgetCalculator` (BigDecimal overflow-free, unclamped algebraic `CARRY_ALL`, 2,000-cycle history), `RoomBudgetRepository`, `BudgetsScreen`, `BudgetsViewModel`, `PlanningCalculatorsAndPhase7Test`, `Phase7EdgeCaseAuditTest`, `MoneyTaskUiShellTest`, `p7_audit_budgets.png` |
+| T-702 | Implement `SavingsGoal` & `GoalAllocation` (earmark without double-counting) | P1 | T-501 | Goal progress never inflates net worth or account cash balances | VERIFIED | `RoomGoalRepository` (`updateGoalFields` preserving allocations across target edits, `transferAndAllocateToGoal`, void-safe sums), `SavingsGoalsScreen`, `FinancialInvariantsTest`, `Phase7EdgeCaseAuditTest`, `DatabaseMigrationTest`, `p7_audit_goals_edited.png` |
+| T-703 | Implement `Insights` charts (Income vs Expense, Category donut/bars, Monthly trends, Savings rate) | P0/P1 | T-501 | Charts reflect real Room queries and handle empty states | VERIFIED | `InsightsCalculator` (BigDecimal overflow guards, unclamped negative/>100% rates, `N/A` zero-income rate), `InsightsViewModel`, `InsightsScreen`, `ActivityAndInsightsViewModelTest`, `Phase7EdgeCaseAuditTest`, `p7_audit_insights.png` |
+| T-704 | Implement `Calendar` screen plotting due tasks, upcoming bills, and daily cashflow | P1 | T-601, T-501 | Calendar displays accurate daily obligations & transactions | VERIFIED | `FinancialCalendarCalculator` (completed-unpaid + partial-remaining obligations, void/transfer exclusion), `FinancialCalendarViewModel`, `FinancialCalendarScreen`, `Phase7EdgeCaseAuditTest`, `MoneyTaskUiShellTest`, `p7_audit_calendar.png` |
 
 ## Phase 8 — Data Portability (CSV & Encrypted Backup/Restore)
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |

@@ -5,8 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import com.moneytask.app.feature.accounts.AccountDetailViewModel
 import com.moneytask.app.feature.accounts.AccountsViewModel
 import com.moneytask.app.feature.activity.ActivityViewModel
+import com.moneytask.app.feature.budgets.BudgetsViewModel
+import com.moneytask.app.feature.calendar.FinancialCalendarViewModel
 import com.moneytask.app.feature.categories.CategoriesViewModel
+import com.moneytask.app.feature.goals.SavingsGoalsViewModel
 import com.moneytask.app.feature.home.HomeViewModel
+import com.moneytask.app.feature.insights.InsightsViewModel
 import com.moneytask.app.feature.more.MorePreferencesViewModel
 import com.moneytask.app.feature.tasks.TaskEditorViewModel
 import com.moneytask.app.feature.tasks.TasksViewModel
@@ -24,6 +28,37 @@ class MoneyTaskViewModelFactory(
             categoryRepository = container.categoryRepository,
             ledgerRepository = container.ledgerRepository,
             taskRepository = container.taskRepository,
+            clock = container.clock,
+            budgetRepository = container.budgetRepository,
+            goalRepository = container.goalRepository,
+        ) as T
+
+        modelClass.isAssignableFrom(InsightsViewModel::class.java) -> InsightsViewModel(
+            ledgerRepository = container.ledgerRepository,
+            categoryRepository = container.categoryRepository,
+            budgetRepository = container.budgetRepository,
+            goalRepository = container.goalRepository,
+            accountRepository = container.accountRepository,
+            clock = container.clock,
+        ) as T
+
+        modelClass.isAssignableFrom(BudgetsViewModel::class.java) -> BudgetsViewModel(
+            budgetRepository = container.budgetRepository,
+            categoryRepository = container.categoryRepository,
+            clock = container.clock,
+        ) as T
+
+        modelClass.isAssignableFrom(SavingsGoalsViewModel::class.java) -> SavingsGoalsViewModel(
+            goalRepository = container.goalRepository,
+            accountRepository = container.accountRepository,
+            clock = container.clock,
+        ) as T
+
+        modelClass.isAssignableFrom(FinancialCalendarViewModel::class.java) -> FinancialCalendarViewModel(
+            ledgerRepository = container.ledgerRepository,
+            taskRepository = container.taskRepository,
+            categoryRepository = container.categoryRepository,
+            accountRepository = container.accountRepository,
             clock = container.clock,
         ) as T
 
