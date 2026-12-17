@@ -7,6 +7,9 @@
 ![Platform](https://img.shields.io/badge/Platform-Android%206.0%2B%20(API%2023--36)-3DDC84)
 ![Offline](https://img.shields.io/badge/Network-100%25%20Local--Only-1B5E20)
 
+[![Architecture diagram of dikshant363/moneytask](https://gitdiagram.com/dikshant363/moneytask/diagram.png)](https://gitdiagram.com/dikshant363/moneytask?utm_source=readme&utm_medium=picture)
+
+
 MoneyTask (`v1.0.0`, Build `1`) is a strictly local-only, offline-first native Android personal finance ledger and financial task manager built with Kotlin, Jetpack Compose, Material 3, Room, and SQLCipher.
 
 ---
