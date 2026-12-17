@@ -48,6 +48,7 @@ import com.moneytask.app.feature.home.HomeScreen
 import com.moneytask.app.feature.home.HomeViewModel
 import com.moneytask.app.feature.insights.InsightsScreen
 import com.moneytask.app.feature.insights.InsightsViewModel
+import com.moneytask.app.feature.more.AboutScreen
 import com.moneytask.app.feature.more.MoreDetailPlaceholderScreen
 import com.moneytask.app.feature.more.MorePreferencesViewModel
 import com.moneytask.app.feature.more.MoreScreen
@@ -507,10 +508,16 @@ fun MoneyTaskAppShell(
             ) { entry ->
                 val sectionId = entry.arguments?.getString("sectionId").orEmpty()
                 val section = MoreSection.fromId(sectionId) ?: MoreSection.ABOUT
-                MoreDetailPlaceholderScreen(
-                    section = section,
-                    onNavigateBack = { navController.popBackStack() },
-                )
+                if (section == MoreSection.ABOUT) {
+                    AboutScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                    )
+                } else {
+                    MoreDetailPlaceholderScreen(
+                        section = section,
+                        onNavigateBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
     }

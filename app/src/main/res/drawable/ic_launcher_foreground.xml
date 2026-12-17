@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Ascending emerald bar chart & growth arrow in upper-right safe zone [22..86] -->
+    <path
+        android:fillColor="#6EE7B7"
+        android:fillAlpha="0.88"
+        android:pathData="M56,48 h6 a1.5,1.5 0 0 1 1.5,1.5 v11.5 h-9 v-11.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#A7F3D0"
+        android:fillAlpha="0.92"
+        android:pathData="M67,43 h6 a1.5,1.5 0 0 1 1.5,1.5 v16.5 h-9 v-16.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#ECFDF5"
+        android:pathData="M78,38 h5 a1.5,1.5 0 0 1 1.5,1.5 v21.5 h-8 v-21.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M59,40 Q70,38 77,31 L74.5,29.5 L83.5,27.5 L81.5,36 L79.5,34 Q71.5,41.5 59,42.5 Z" />
+
+    <!-- Subtle drop shadow behind task card -->
+    <path
+        android:fillColor="#28022C16"
+        android:pathData="M28,36 L58,31 Q62,30.5 63,34.5 L67.5,67 Q68,71 64,72 L34,76.5 Q30,77 29,73 L24.5,40.5 Q24,36.5 28,36 Z" />
+
+    <!-- Tilted crisp white financial task notepad -->
+    <path
+        android:fillColor="#FFFDFEFE"
+        android:pathData="M26.5,34.5 L56.5,29.5 Q60.5,29 61.5,33 L66,65.5 Q66.5,69.5 62.5,70.5 L32.5,75 Q28.5,75.5 27.5,71.5 L23,39 Q22.5,35 26.5,34.5 Z" />
+
+    <!-- Notepad spiral binding tabs -->
+    <path
+        android:fillColor="#FF064E3B"
+        android:pathData="M30,30.5 a2.2,2.2 0 0 1 4.3,-0.7 l0.9,5.5 a2.2,2.2 0 0 1 -4.3,0.7 z" />
+    <path
+        android:fillColor="#FF064E3B"
+        android:pathData="M40,28.8 a2.2,2.2 0 0 1 4.3,-0.7 l0.9,5.5 a2.2,2.2 0 0 1 -4.3,0.7 z" />
+    <path
+        android:fillColor="#FF064E3B"
+        android:pathData="M50,27.1 a2.2,2.2 0 0 1 4.3,-0.7 l0.9,5.5 a2.2,2.2 0 0 1 -4.3,0.7 z" />
+
+    <!-- Checkmarks on ledger rows -->
+    <path
+        android:strokeColor="#FF065F46"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M29,44.5 l2.2,2.2 l4.3,-4.8" />
+    <path
+        android:strokeColor="#FF065F46"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M30.5,53.5 l2.2,2.2 l4.3,-4.8" />
+    <path
+        android:strokeColor="#FF065F46"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M32,62.5 l2.2,2.2 l4.3,-4.8" />
+
+    <!-- Subtle ledger row bars -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M40,42.5 L57,39.7 a1.3,1.3 0 0 1 0.4,2.5 L40.4,45 a1.3,1.3 0 0 1 -0.4,-2.5 z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M41.5,51.5 L54,49.4 a1.3,1.3 0 0 1 0.4,2.5 L41.9,54 a1.3,1.3 0 0 1 -0.4,-2.5 z" />
+
+    <!-- Gold Rupee coin shadow -->
+    <path
+        android:fillColor="#33022C16"
+        android:pathData="M68.5,52 a15.5,15.5 0 1,0 0,31 a15.5,15.5 0 1,0 0,-31 z" />
+
+    <!-- Gold Rupee coin outer rim & inner medallion -->
+    <path
+        android:fillColor="#FFD97706"
+        android:pathData="M67,50.5 a15.5,15.5 0 1,0 0,31 a15.5,15.5 0 1,0 0,-31 z" />
+    <path
+        android:fillColor="#FFFACC15"
+        android:pathData="M66.2,52 a14,14 0 1,0 0,28 a14,14 0 1,0 0,-28 z" />
+    <path
+        android:fillColor="#FFFDE047"
+        android:fillAlpha="0.65"
+        android:pathData="M66.2,53.8 a12.2,12.2 0 1,0 0,24.4 a12.2,12.2 0 1,0 0,-24.4 z" />
+
+    <!-- Bold Rupee symbol inside coin -->
+    <path
+        android:fillColor="#FF78350F"
+        android:pathData="M60.5,58.5 h11.5 v2.1 h-4.2 c1.1,0.7 1.8,1.8 1.9,3.1 h2.3 v2 h-2.4 c-0.4,2 -1.9,3.4 -4.2,3.7 l5.1,5.2 h-3 l-5,-5.3 v-2 h2.9 c1.4,0 2.3,-0.6 2.6,-1.6 h-7.5 v-2 h7.4 c-0.3,-1 -1.2,-1.6 -2.7,-1.6 h-4.7 z" />
+</vector>

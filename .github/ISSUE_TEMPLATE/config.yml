@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/dikshant363/MoneyTask/security/advisories/new
+    about: Please report security flaws privately instead of opening a public issue.
+  - name: Q&A & Usage Discussions
+    url: https://github.com/dikshant363/MoneyTask/discussions
+    about: Ask questions about local backups, CSV mapping, or contribution setup.

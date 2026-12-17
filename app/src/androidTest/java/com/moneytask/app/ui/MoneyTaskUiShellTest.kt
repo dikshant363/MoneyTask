@@ -205,7 +205,9 @@ class MoneyTaskUiShellTest {
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("About"))
         composeRule.onNodeWithText("About").performClick()
-        composeRule.onNodeWithText("Scheduled: Phase 11 (full license viewer)").assertIsDisplayed()
+        composeRule.onNodeWithText("Open-Source Licenses").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("SQLCipher for Android (Community Edition)"))
+        composeRule.onNodeWithText("SQLCipher for Android (Community Edition)").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back to More").performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Appearance preview"))
         composeRule.onNodeWithText("Appearance preview").assertIsDisplayed()

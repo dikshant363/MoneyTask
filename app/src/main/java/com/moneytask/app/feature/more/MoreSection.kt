@@ -72,14 +72,14 @@ enum class MoreSection(
         id = "settings",
         title = "Settings",
         subtitle = "Theme, reminder defaults & INR formatting",
-        targetPhase = "Phase 3 (theme preview) / Phase 9",
+        targetPhase = "Active",
         icon = Icons.Outlined.Settings,
     ),
     ABOUT(
         id = "about",
         title = "About",
         subtitle = "Local-only guarantee & open-source notices",
-        targetPhase = "Phase 11 (full license viewer)",
+        targetPhase = "v1.0.0",
         icon = Icons.Outlined.Info,
     ),
     ;

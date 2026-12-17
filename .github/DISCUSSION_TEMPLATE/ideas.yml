@@ -1,0 +1,18 @@
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: Discuss potential offline-first features, bank CSV format presets, or UX improvements before opening a PR.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Idea & Motivation
+    validations:
+      required: true
+
+  - type: textarea
+    id: local_only_notes
+    attributes:
+      label: Offline & Security Considerations
+      description: How does this fit MoneyTask's zero-network, single-owner model?

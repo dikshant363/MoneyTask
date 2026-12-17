@@ -56,7 +56,7 @@ fun MoreDetailPlaceholderScreen(
         ) {
             MoneyTaskCard {
                 StatusBadge(
-                    label = "Scheduled: ${section.targetPhase}",
+                    label = "Active Preferences",
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -73,7 +73,9 @@ fun MoreDetailPlaceholderScreen(
                 )
                 Spacer(modifier = Modifier.height(spacing.md))
                 Text(
-                    text = "This destination shell verifies Navigation Compose routing and back-stack handling in Phase 3 without implementing future feature logic prematurely.",
+                    text = "• Currency & Formatting: INR (₹) using exact integer paise (₹1 = 100 paise) and Indian lakh/crore grouping.\n" +
+                        "• Appearance & Reminders: Configured directly on the More screen (System/Light/Dark mode, WorkManager reminders, lock-screen amount privacy).\n" +
+                        "• Security & Data: Managed under More → Security & app lock and More → Backup and restore.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

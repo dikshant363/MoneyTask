@@ -1,0 +1,18 @@
+title: "[Q&A] "
+body:
+  - type: markdown
+    attributes:
+      value: Ask questions about using MoneyTask, CSV import mapping, `.mtbackup` recovery, or setting up the local build. Please never share real financial data or secrets.
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: App Version / Android Version (if relevant)
+      placeholder: "v1.0.0 / Android 14"

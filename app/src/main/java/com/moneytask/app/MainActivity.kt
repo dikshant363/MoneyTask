@@ -1,6 +1,8 @@
 package com.moneytask.app
 
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,7 +16,9 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.core.common.MoneyTaskViewModelFactory
 import com.moneytask.app.core.notifications.TaskNotificationDisplayer
@@ -32,8 +36,30 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_MoneyTask)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val contentView = findViewById<View>(android.R.id.content)
+        contentView.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    return if (container.appLockManager.state.value.isInitialized) {
+                        contentView.viewTreeObserver.removeOnPreDrawListener(this)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            },
+        )
+        lifecycleScope.launch {
+            try {
+                container.appLockManager.initialize()
+            } finally {
+                contentView.postInvalidate()
+            }
+        }
 
         lifecycle.addObserver(
             object : DefaultLifecycleObserver {

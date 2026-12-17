@@ -79,9 +79,9 @@ scope:
     - advanced_recurring_rules
 
 release:
-  version_name: "0.1.0-alpha"
+  version_name: "1.0.0"
   version_code: 1
-  release_signing: deferred_to_phase_11
+  release_signing: env_vars_or_gitignored_keystore_properties
   debug_builds_first: true
   minify_enabled_release: true
   shrink_resources_release: true

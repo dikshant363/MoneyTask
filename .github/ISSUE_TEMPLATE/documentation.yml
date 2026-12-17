@@ -1,0 +1,19 @@
+name: Documentation Improvement
+description: Report unclear, outdated, or missing documentation in README, architecture, or contributor guides.
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: file_ref
+    attributes:
+      label: Affected File or Section
+      placeholder: "e.g., CONTRIBUTING.md, SECURITY.md, or README.md"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What Should Be Clarified or Fixed?
+    validations:
+      required: true

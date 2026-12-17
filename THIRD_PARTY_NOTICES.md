@@ -1,6 +1,6 @@
 # MoneyTask — Third-Party Notices & Dependency Inventory (`THIRD_PARTY_NOTICES.md`)
 
-This file tracks every third-party library and open-source notice planned or integrated into MoneyTask. No source code is copied without verified license compatibility.
+This file tracks every third-party library and open-source notice planned or integrated into MoneyTask. MoneyTask itself is licensed under the **Apache License, Version 2.0** ([LICENSE](LICENSE); `Copyright 2026 Dikshant Aggarwal`). All runtime and test dependencies below have been verified compatible with Apache License 2.0. No source code is copied without verified license compatibility.
 
 ---
 
@@ -14,6 +14,21 @@ This file tracks every third-party library and open-source notice planned or int
 | SQLCipher for Android (Community Edition) | `net.zetetic:sqlcipher-android` | `4.21.0` | BSD-style License (Zetetic LLC) | AES-256 SQLite database encryption (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`) | **Yes** — include Zetetic BSD license notice in More → About → Open-Source Licenses |
 | kCSV | `net.codinux.csv:kcsv` | `2.2.0` | MIT License | RFC 4180 streaming CSV parsing & writing (integrated in Phase 8 `CsvEngine`) | Include MIT notice |
 | Compose Calendar *(optional for P1 Calendar)* | `com.kizitonwose.calendar:compose` | `2.x` *(not added; custom grid built in Phase 7)* | MIT License | Custom Compose grid rendered directly in `FinancialCalendarScreen` | Not used in binary |
+
+## 1.1 Verified Test-Only Dependencies (`testImplementation` / `androidTestImplementation` — Not Packaged in Release APK)
+| Library | Group / Artifact | Version | License | Purpose | Packaged in APK |
+|---|---|---|---|---|---|
+| JUnit 4 | `junit:junit` | `4.13.2` | Eclipse Public License 1.0 (EPL-1.0) | JVM & Android unit test runner | No |
+| Robolectric | `org.robolectric:robolectric` | `4.16` | MIT License | JVM Android lifecycle & DataStore testing | No |
+| AndroidX Test & Espresso | `androidx.test.*`, `androidx.test.espresso:espresso-core`, `ui-test-junit4` | Core `1.7.0`, Ext JUnit `1.3.0`, Espresso `3.7.0` | Apache License 2.0 | Instrumentation & Compose UI tests | No |
+| Room & WorkManager Testing / Coroutines Test | `androidx.room:room-testing`, `androidx.work:work-testing`, `org.jetbrains.kotlinx:kotlinx-coroutines-test` | Room `2.8.5`, Work `2.11.2`, Coroutines `1.10.2` | Apache License 2.0 | Migration testing, worker verification & coroutine test dispatchers | No |
+
+## 1.2 Apache License 2.0 Compatibility Verification
+- **Apache-2.0 (`androidx.*`, Jetpack Compose, Kotlin, kotlinx, AndroidX Test):** Identical license family.
+- **Zetetic BSD-style (`net.zetetic:sqlcipher-android:4.21.0`):** Permissive BSD-style license; compatible with Apache-2.0 distribution when copyright, conditions, and disclaimer are preserved (fulfilled in `NOTICE`, `THIRD_PARTY_NOTICES.md`, and `AboutScreen.kt`).
+- **MIT (`net.codinux.csv:kcsv:2.2.0`, `Robolectric`):** Permissive license; compatible with Apache-2.0 with attribution preserved.
+- **GPL-2.0 with Classpath Exception (`com.android.tools:desugar_jdk_libs:2.1.5`):** Standard Classpath Exception allows linking/combining into Apache-2.0 Android binaries without copyleft propagation.
+- **EPL-1.0 (`junit:junit:4.13.2`):** Used strictly in unshipped unit test scopes (`testImplementation` / `androidTestImplementation`).
 
 ## 2. Candidate Repositories Audited (No Code Copied)
 - `nkuppan/expensemanager` (Apache-2.0) — Studied migration testing and notification channel/WorkManager structure only; **no code copied**.

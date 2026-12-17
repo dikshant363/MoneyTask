@@ -5,7 +5,10 @@
 .idea/
 /build/
 */build/
+*.apk
+*.aab
 /captures/
+/release/
 .DS_Store
 
 # Local configuration & secrets

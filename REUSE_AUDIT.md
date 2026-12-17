@@ -1,7 +1,7 @@
 # MoneyTask — Reuse-Before-Build Audit (`REUSE_AUDIT.md`)
 
 **Audit Date:** 2026-12-13  
-**Workspace Inspected:** `/Users/dikshantagarwal/Desktop/MONEYTASK` (empty directory at project start; no existing source code)  
+**Workspace Inspected:** `<REPO_ROOT>` (empty directory at project start; no existing source code)
 **Prior User Project Check:** Checked `~/Desktop` and `~/Projects` for `Dikshant FinanceOS`; no local `FinanceOS` repository was found on disk. Prior FinanceOS domain terminology (INR/paise ledger concepts, accounts, categories, goals) is incorporated conceptually without importing any Claude, INDmoney MCP, cloud, or remote workflows.
 
 ---

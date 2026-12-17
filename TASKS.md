@@ -7,7 +7,7 @@
 ## Phase 0 — Project Inspection & Reuse Audit
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
 |---|---|---|---|---|---|---|
-| T-001 | Inspect empty workspace & local Android SDK/JDK toolchain | P0 | None | Workspace state, SDKs, and JDK 17/Gradle availability documented | VERIFIED | Inspected `~/Library/Android/sdk`, `/Users/dikshantagarwal/Desktop/MONEYTASK` |
+| T-001 | Inspect empty workspace & local Android SDK/JDK toolchain | P0 | None | Workspace state, SDKs, and JDK 17/Gradle availability documented | VERIFIED | Inspected `~/Library/Android/sdk`, `<REPO_ROOT>` |
 | T-002 | Audit candidate OSS repos (`expensemanager`, `kaasu`, `xpense`, `ivy-wallet`) & libraries | P0 | T-001 | `REUSE_AUDIT.md` produced with commit hashes, licenses, entity checks, and decisions | VERIFIED | [REUSE_AUDIT.md](REUSE_AUDIT.md) |
 | T-003 | Install/verify Android SDK 36 & Build-Tools 36.0.0 and confirm final decisions | P0 | T-001, T-002 | User decisions finalized (`36/36/23`, Room `2.8.5`, SQLCipher `4.21.0`); `platforms;android-36` & `build-tools;36.0.0` verified | VERIFIED | Verified `platforms/android-36`, `build-tools/36.0.0`, `build-tools/35.0.0` |
 
@@ -112,7 +112,25 @@
 ## Phase 11 — Release Packaging & Final Audit
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
 |---|---|---|---|---|---|---|
-| T-1101 | Add adaptive launcher icon, splash screen, release signing config, debug & release APKs | P0 | T-1001 | APK builds, installs on device/emulator, launches offline, final audit published | NOT_STARTED | — |
+| T-1101 | Add adaptive launcher icon, splash screen, release signing config, debug & release APKs | P0 | T-1001 | APK builds, installs on device/emulator, launches offline, final audit published | VERIFIED | [PHASE_11_FINAL_AUDIT.md](PHASE_11_FINAL_AUDIT.md), `release/moneytask-v1.0.0-release.apk` (`11M`, `apksigner` v1+v2 PASS) |
+| T-1101.1 | Release Readiness Audit (`PHASE_11_INITIAL_AUDIT.md`) & baseline reconciliation | P0 | T-1008 | Blockers identified prior to edits; `f28e20e` verified (`65` unit, `22` Android) | VERIFIED | [PHASE_11_INITIAL_AUDIT.md](PHASE_11_INITIAL_AUDIT.md) |
+| T-1101.2 | Upgrade vector adaptive launcher foreground & API 26+ monochrome safe-zoned icon | P0 | T-1101.1 | Zero white halo/fringe; crisp adaptive + themed icon on `arf_api34` (`p11_launcher.png`) | VERIFIED | [ic_launcher_foreground.xml](app/src/main/res/drawable/ic_launcher_foreground.xml), [ic_launcher_monochrome.xml](app/src/main/res/drawable-v26/ic_launcher_monochrome.xml), [ic_launcher.xml](app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml) |
+| T-1101.3 | Implement Light/Dark native SplashScreen (`API 23–36`) w/ pre-draw AppLock gate | P0 | T-1101.2 | `values-v31`/`values-night-v31` + `layer-list` + `OnPreDrawListener`; zero artificial delay | VERIFIED | [themes.xml](app/src/main/res/values-v31/themes.xml), [MainActivity.kt](app/src/main/java/com/moneytask/app/MainActivity.kt), cold launch `485ms` |
+| T-1101.4 | Complete Release Security Audit (`PHASE_11_SECURITY_AUDIT.md`) & full Log stripping | P0 | T-1101.1 | All crypto, manifest, `PendingIntent`, export, and secret hygiene checks documented | VERIFIED | [PHASE_11_SECURITY_AUDIT.md](PHASE_11_SECURITY_AUDIT.md), [proguard-rules.pro](app/proguard-rules.pro) |
+| T-1101.5 | Configure external RSA 4096-bit keystore, gitignored `keystore.properties`, and env-var Gradle signing | P0 | T-1101.4 | Signed APK verified via `apksigner`; zero secrets committed (`git check-ignore`) | VERIFIED | [build.gradle.kts](app/build.gradle.kts), [keystore.properties.example](keystore.properties.example), `release/APK_SIGNATURE_REPORT.txt` |
+| T-1101.6 | Build optimization (`11M` vs `32M`), `versionName = "1.0.0"`, `AboutScreen` licenses & non-placeholder `Settings` | P0 | T-1101.5 | Zetetic SQLCipher BSD & `kCSV` MIT attribution shown in UI; R8 & `dependenciesInfo` tightened | VERIFIED | [AboutScreen.kt](app/src/main/java/com/moneytask/app/feature/more/AboutScreen.kt), `p11_about_licenses.png`, `app-release.apk` (`11,721,131` bytes) |
+| T-1101.7 | Execute full post-edit automated verification suite | P0 | T-1101.6 | `65/65` unit, `22/22` Android, `lintDebug` (`0` errors, `8` version warnings), debug + signed release APKs PASS | VERIFIED | Verified after final edit (`task-2460` + `task-2464`) |
+| T-1101.8 | Validate signed release APK fresh install, `adb install -r` data preservation, UI & logcat on emulator | P0 | T-1101.7 | Fresh + upgrade launch (`462ms`), ₹10,000 balance preserved, `AboutScreen`, clean PID logcat | VERIFIED | Emulator `arf_api34` (`com.moneytask.app` `v1.0.0`), `p11_release_home.png`, `p11_launcher.png`, `p11_about_licenses.png` |
+| T-1101.9 | Author & update release documentation (`README`, `RELEASE_NOTES`, `PRIVACY`, `RELEASE_GUIDE`, `CHANGELOG`) | P0 | T-1101.8 | Accurate local-first, signing, backup, and limitation documentation | VERIFIED | [README.md](README.md), [RELEASE_NOTES.md](RELEASE_NOTES.md), [PRIVACY.md](PRIVACY.md), [RELEASE_GUIDE.md](RELEASE_GUIDE.md) |
+| T-1101.10 | Generate `release/` signed APK, SHA-256 checksums, signature report, test summary & `PHASE_11_FINAL_AUDIT.md` | P0 | T-1101.9 | `cf7a2d4b...` checksum + `APK_SIGNATURE_REPORT.txt` + final audit report produced | VERIFIED | `release/SHA256SUMS.txt`, [PHASE_11_FINAL_AUDIT.md](PHASE_11_FINAL_AUDIT.md) |
+
+## Phase 12 — Open-Source Launch & GitHub Publication
+| ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
+|---|---|---|---|---|---|---|
+| T-1201 | Execute pre-publication security & Git history audit | P0 | T-1101.10 | Zero secrets/binaries in history; local username paths sanitized; external keystore boundary verified | VERIFIED | [PUBLICATION_SECURITY_AUDIT.md](PUBLICATION_SECURITY_AUDIT.md) |
+| T-1202 | Apply approved Apache License 2.0 (`Copyright 2026 Dikshant Aggarwal`) & verify third-party notices | P0 | T-1201 | `LICENSE`, `NOTICE`, and compatibility audit across runtime/test dependencies published | VERIFIED | [LICENSE](LICENSE), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| T-1203 | Add contributor docs, GitHub templates & SHA-pinned CI workflows | P0 | T-1202 | `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `ROADMAP.md`, `.github/` templates & workflows ready | VERIFIED | [CONTRIBUTING.md](CONTRIBUTING.md), [.github/workflows/android-ci.yml](.github/workflows/android-ci.yml), [.github/workflows/release-validation.yml](.github/workflows/release-validation.yml) |
+| T-1204 | Publish `dikshant363/MoneyTask`, push `main`, publish `v1.0.0` APK Release & verify live URLs/CI | P0 | T-1203 | Public repo, branch protection, labels, Discussions, `v1.0.0` release APK verified via download & CI green | IN_PROGRESS | Pending live push & `PHASE_12_GITHUB_PUBLICATION_AUDIT.md` |
 
 ### Deferred (P2)
 - `T-D01` On-device OCR receipt scanning (`DEFERRED`)

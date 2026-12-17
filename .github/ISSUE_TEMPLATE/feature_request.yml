@@ -1,0 +1,48 @@
+name: Feature Request
+description: Propose a new local-first capability or UX enhancement aligned with MoneyTask's offline architecture.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MoneyTask is strictly **100% local-only** (no `INTERNET` permission, cloud sync, telemetry, or bank API scraping).
+        Proposals must preserve integer `Long` paise precision and task-vs-payment separation.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or User Need
+      description: What personal finance or task-management workflow problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the UI flow, data behavior, and edge cases.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature Area
+      options:
+        - Ledger / Accounts / Transactions
+        - Tasks / Reminders / Recurrence
+        - Budgets / Savings Goals / Insights / Calendar
+        - CSV Import & Export / Encrypted Backup
+        - App Lock / Security / Accessibility
+        - Localization / UI Polish
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: offline_compatible
+    attributes:
+      label: Architecture Fit
+      options:
+        - label: Works 100% offline with zero network permissions, analytics, or external servers.
+          required: true

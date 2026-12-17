@@ -1,0 +1,12 @@
+title: "[General] "
+body:
+  - type: markdown
+    attributes:
+      value: Share feedback, community updates, or general discussion about MoneyTask.
+
+  - type: textarea
+    id: topic
+    attributes:
+      label: Topic
+    validations:
+      required: true

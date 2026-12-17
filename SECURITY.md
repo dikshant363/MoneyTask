@@ -23,7 +23,14 @@ MoneyTask stores sensitive personal financial records strictly on the owner's An
 
 ## 3. Local Database Encryption (SQLCipher 4.21.0 + Room 2.8.5)
 - **Implementation:** `net.zetetic:sqlcipher-android:4.21.0@aar` integrated with Room `2.8.5` (`androidx.room`) via `SupportOpenHelperFactory` and `androidx.sqlite:sqlite:2.7.0`.
-- **Verification Evidence (Phases 4–10):** Verified on Android 14 emulator (`arf_api34`) that SQLCipher v1 → v2 (`MIGRATION_1_2`), v2 → v3 (`MIGRATION_2_3`), v3 → v4 (`MIGRATION_3_4`), and continuous `1 -> 4` `MigrationTestHelper` preserve records and enforce FKs, wrong SQLCipher passphrases fail cleanly while Keystore-wrapped `DatabaseKeyManager` keys open intact data, 8-coroutine concurrent `DatabaseKeyManager` initialization produces an identical 32-byte key with zero file corruption, `ManifestSecurityTest` passes (`INTERNET`, `READ_SMS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, location absent; `USE_BIOMETRIC` present; `allowBackup="false"`), R8 release APK (`app-release-unsigned.apk`, `11M`) builds cleanly with zero debuggable flag and `NO_PROHIBITED_DEPS`, privacy-masked live notifications post under `VISIBILITY_PRIVATE`, real emulator `adb reboot` (`BOOT_COMPLETED`) and `adb install -r` (`MY_PACKAGE_REPLACED`) wake `TaskBootAndUpdateReceiver` → `TaskReminderWorker` (`SUCCESS`), `MainActivity` enforces `FLAG_SECURE` (`Window ... SECURE` + `ActivityScenario`), and source/runtime `logcat` audits show zero sensitive values logged.
+- **Verification Evidence (Phases 4–11):** Verified on Android 14 emulator (`arf_api34`) that SQLCipher v1 → v2 (`MIGRATION_1_2`), v2 → v3 (`MIGRATION_2_3`), v3 → v4 (`MIGRATION_3_4`), and continuous `1 -> 4` `MigrationTestHelper` preserve records and enforce FKs, wrong SQLCipher passphrases fail cleanly while Keystore-wrapped `DatabaseKeyManager` keys open intact data, 8-coroutine concurrent `DatabaseKeyManager` initialization produces an identical 32-byte key with zero file corruption, `ManifestSecurityTest` passes (`INTERNET`, `READ_SMS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, location absent; `USE_BIOMETRIC` present; `allowBackup="false"`), signed R8 release APK (`release/moneytask-v1.0.0-release.apk`, `11,721,131` bytes, RSA 4096-bit v1+v2 `apksigner` verified) builds with zero debuggable flag and `NO_PROHIBITED_DEPS`, privacy-masked live notifications post under `VISIBILITY_PRIVATE`, real emulator `adb reboot` (`BOOT_COMPLETED`) and `adb install -r` (`MY_PACKAGE_REPLACED`) wake `TaskBootAndUpdateReceiver` → `TaskReminderWorker` (`SUCCESS`), `MainActivity` enforces `FLAG_SECURE` (`Window ... SECURE` + `ActivityScenario`), and source/runtime `logcat` audits on signed release `com.moneytask.app` show zero sensitive values logged. See [PHASE_11_SECURITY_AUDIT.md](PHASE_11_SECURITY_AUDIT.md).
+
+---
+
+## 6. Release Signing & Key Recovery
+- **Signing Configuration:** `app/build.gradle.kts` reads signing credentials from `MONEYTASK_KEYSTORE_PATH` / `MONEYTASK_KEYSTORE_PASSWORD` / `MONEYTASK_KEY_ALIAS` / `MONEYTASK_KEY_PASSWORD` environment variables first, falling back to gitignored root `keystore.properties` (never committed).
+- **Key Storage & Backup:** Production RSA 4096-bit PKCS12 keystore resides strictly outside the workspace (`0600` permissions). Owners must keep encrypted offline backups of the `.jks` keystore and credentials in a password manager / offline media — losing the release keystore prevents shipping seamless `adb install -r` or store upgrades under `com.moneytask.app`.
+- **Release Security Audit:** Complete manifest, crypto, IPC, `PendingIntent`, and log-redaction audit published in [PHASE_11_SECURITY_AUDIT.md](PHASE_11_SECURITY_AUDIT.md).
 - **ABI Support:** Includes `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` (verified inside `app-debug.apk`).
 - **Database Key Protection:**
   - On first launch, `DatabaseKeyManager` generates a 256-bit (32-byte) random key via `SecureRandom`.
@@ -63,3 +70,19 @@ MoneyTask stores sensitive personal financial records strictly on the owner's An
   1. Validate signature, size cap, format version, and header metadata (`inspectEncryptedBackupHeader`).
   2. Prompt for recovery passphrase, verify AES-GCM + AAD tag, verify `dataSha256`, enforce schema compatibility (`<= v4`), and load into an **isolated SQLCipher temporary Room staging DB** (`PRAGMA foreign_key_check` + `FinancialIntegrityValidator` ledger/transfer/task/goal reconciliation) before asking user confirmation.
   3. On explicit destructive confirmation dialog, encrypt an internal recovery point inside `noBackupFilesDir`, replace all 11 tables in FK-safe order inside `database.withTransaction`, re-verify post-restore snapshot reconciliation, update `ReminderPreferencesStore`, trigger `ReminderScheduler` reconciliation, and shred/delete staging & recovery files cleanly in `finally` (preserving existing data 100% if any error or simulated disk-space abort occurs).
+
+---
+
+## 7. Responsible Vulnerability Disclosure & Supported Versions
+
+### Supported Versions
+| Version | Status | Notes |
+|---|---|---|
+| `1.0.x` | Supported | Active local-only production branch (`main`) |
+| `< 1.0.0` | Unsupported | Pre-release development baselines |
+
+### Reporting a Vulnerability
+- **Do NOT open a public GitHub Issue** for suspected security vulnerabilities (including flaws in PIN hashing/throttling, `BackupCrypto` AES-GCM/KDF handling, Keystore wrapping, Room/SQLCipher initialization, manifest export/permission exposure, or ZIP/CSV parsing).
+- Report issues privately through **GitHub Private Vulnerability Reporting** (`Security` → `Advisories` → `Report a vulnerability` on `dikshant363/MoneyTask`).
+- Include affected version, component/file path, reproduction steps, and potential impact. Do **not** attach personal `.mtbackup` archives or real financial databases.
+- **Explicit Threat-Model Non-Goals:** Attacks requiring root/unlocked bootloader privileges, compromised Android OS/kernel access, physical memory dumping while unlocked, or forgotten offline passphrases/PINs cannot be prevented by local application-level controls.

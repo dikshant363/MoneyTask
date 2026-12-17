@@ -1,7 +1,7 @@
 # MoneyTask — Phase 10 Quality Assurance Report (`PHASE_10_QA_REPORT.md`)
 
 **Date:** 2026-12-17
-**Workspace:** `/Users/dikshantagarwal/Desktop/MONEYTASK`
+**Workspace:** `<REPO_ROOT>`
 **Phase Scope:** Phase 10 (`T-1001` – `T-1008`) — Full-system Quality Assurance Audit (zero scope expansion, uncommitted pending authorization before Phase 11)
 
 ---

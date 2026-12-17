@@ -70,7 +70,7 @@ object BackupCrypto {
         plaintext = plaintext,
         passphrase = passphrase,
         createdAtEpochMillis = 0L,
-        appVersionName = "0.1.0-alpha",
+        appVersionName = "1.0.0",
         appVersionCode = 1,
         schemaVersion = 4,
         iterations = iterations,

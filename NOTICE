@@ -1,0 +1,16 @@
+MoneyTask
+Copyright 2026 Dikshant Aggarwal
+
+This product includes software developed by Dikshant Aggarwal (https://github.com/dikshant363/MoneyTask).
+
+Third-Party Open-Source Components:
+- SQLCipher for Android (Community Edition) — net.zetetic:sqlcipher-android:4.21.0
+  Copyright (c) 2008-2025, Zetetic LLC (BSD-style License).
+- kCSV — net.codinux.csv:kcsv:2.2.0
+  Copyright (c) codinux GmbH & Co. KG (MIT License).
+- AndroidX / Jetpack Compose / Material 3 / Room / Kotlin / kotlinx
+  Licensed under the Apache License, Version 2.0.
+- Android Core Library Desugaring — com.android.tools:desugar_jdk_libs:2.1.5
+  Licensed under the GNU General Public License, version 2, with the Classpath Exception.
+
+See THIRD_PARTY_NOTICES.md and the in-app More -> About screen for full attribution details.
