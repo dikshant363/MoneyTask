@@ -69,9 +69,10 @@ interface AppLockRepository {
 
 class DataStoreAppLockRepository(
     context: Context,
+    overrideDataStore: DataStore<Preferences>? = null,
 ) : AppLockRepository {
 
-    private val dataStore = context.applicationContext.appLockDataStore
+    private val dataStore = overrideDataStore ?: context.applicationContext.appLockDataStore
 
     override fun observeSettings(): Flow<AppLockSettings> =
         dataStore.data.map { prefs ->

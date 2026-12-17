@@ -31,6 +31,9 @@ import com.moneytask.app.domain.model.MoneyTask
 import com.moneytask.app.domain.model.RolloverPolicy
 import com.moneytask.app.domain.model.SavingsGoal
 import com.moneytask.app.domain.model.TaskType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,6 +42,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import java.io.ByteArrayOutputStream
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -536,5 +540,111 @@ class DatabaseMigrationTest {
             db.close()
             context.deleteDatabase(dbName)
         }
+    }
+
+    @Test
+    fun migrate1To4ContinuousChainPreservesV1DataAndValidatesAllV4Constraints() {
+        val dbName = "test_migration_1_to_4_chain.db"
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO `schema_metadata` (`meta_key`, `meta_value`, `updated_at_millis`) VALUES ('origin', 'v1_bootstrap', 777)",
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            dbName,
+            4,
+            true,
+            DatabaseMigrations.MIGRATION_1_2,
+            DatabaseMigrations.MIGRATION_2_3,
+            DatabaseMigrations.MIGRATION_3_4,
+        )
+        migratedDb.query("SELECT meta_value, updated_at_millis FROM schema_metadata WHERE meta_key = 'origin'").use { c ->
+            assertEquals(true, c.moveToFirst())
+            assertEquals("v1_bootstrap", c.getString(0))
+            assertEquals(777L, c.getLong(1))
+        }
+        migratedDb.execSQL("PRAGMA foreign_keys = ON")
+        var fkRejected = false
+        try {
+            migratedDb.execSQL(
+                "INSERT INTO `budgets` (`id`, `category_id`, `limit_paise`, `currency_code`, `period`, `start_date`, `rollover_policy`) VALUES ('b-bad', 'missing-cat', 1000, 'INR', 'MONTHLY', 20000, 'NONE')",
+            )
+        } catch (_: Throwable) {
+            fkRejected = true
+        }
+        assertTrue("Expected v4 foreign-key enforcement to reject orphan budget category", fkRejected)
+        migratedDb.close()
+    }
+
+    @Test
+    fun wrongSqlCipherPassphraseCannotOpenEncryptedDatabase() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val dbName = "test_encrypted_wrong_key.db"
+        context.deleteDatabase(dbName)
+
+        val validKey = keyManager.getOrCreateDatabasePassphrase()
+        val clock = object : ClockProvider {
+            override fun nowInstant(): Instant = Instant.ofEpochMilli(1_771_310_000_000L)
+            override fun today(): LocalDate = LocalDate.of(2026, 12, 17)
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+        }
+        val dispatchers = DefaultDispatcherProvider()
+        val db1 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(validKey))
+            .build()
+        try {
+            val accRepo = RoomAccountRepository(db1, clock, dispatchers)
+            assertTrue(accRepo.createAccount("Axis", AccountType.BANK, 150_000L) is AppResult.Success)
+        } finally {
+            db1.close()
+        }
+
+        // Attempt opening same encrypted file with wrong 32-byte key must fail
+        val wrongKey = ByteArray(32) { 0x5A.toByte() }
+        if (wrongKey.contentEquals(validKey)) wrongKey[0] = 0x33
+        val wrongDb = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(wrongKey))
+            .build()
+        var failedWithWrongKey = false
+        try {
+            wrongDb.openHelper.readableDatabase.query("SELECT COUNT(*) FROM accounts").use { }
+        } catch (_: Throwable) {
+            failedWithWrongKey = true
+        } finally {
+            runCatching { wrongDb.close() }
+        }
+        assertTrue("Wrong SQLCipher key must fail to open database", failedWithWrongKey)
+
+        // Real Keystore-wrapped key still opens intact data
+        val validDb = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(keyManager.getOrCreateDatabasePassphrase()))
+            .build()
+        try {
+            val accRepo = RoomAccountRepository(validDb, clock, dispatchers)
+            assertEquals(150_000L, accRepo.observeNetWorthPaise().first())
+        } finally {
+            validDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun concurrentDatabaseKeyManagerInstancesReturnIdenticalWrappedKey() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keys = (1..8).map {
+            async(Dispatchers.IO) {
+                DatabaseKeyManager(context).getOrCreateDatabasePassphrase()
+            }
+        }.awaitAll()
+
+        val firstKey = keys.first()
+        assertEquals(32, firstKey.size)
+        assertTrue(keys.all { it.contentEquals(firstKey) })
+        val keyFile = File(context.noBackupFilesDir, "moneytask_db_key.bin")
+        assertTrue(keyFile.exists())
+        assertTrue(keyFile.length() > 32L)
     }
 }

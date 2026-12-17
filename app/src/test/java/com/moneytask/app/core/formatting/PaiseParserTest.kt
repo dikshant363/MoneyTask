@@ -26,6 +26,10 @@ class PaiseParserTest {
         assertTrue(PaiseParser.parse("") is ParseResult.Invalid)
         assertTrue(PaiseParser.parse("abc") is ParseResult.Invalid)
         assertTrue(PaiseParser.parse("NaN") is ParseResult.Invalid)
+        assertTrue(PaiseParser.parse("Infinity") is ParseResult.Invalid)
+        assertTrue(PaiseParser.parse("-Infinity", allowNegative = true) is ParseResult.Invalid)
+        assertTrue(PaiseParser.parse("1e5") is ParseResult.Invalid)
+        assertTrue(PaiseParser.parse("1E-2") is ParseResult.Invalid)
         assertTrue(PaiseParser.parse("0") is ParseResult.Invalid)
         assertTrue(PaiseParser.parse("-10.00") is ParseResult.Invalid)
     }
@@ -37,7 +41,17 @@ class PaiseParserTest {
     }
 
     @Test
-    fun `rejects Long overflow`() {
+    fun `enforces exact Long MAX_VALUE boundary and rejects overflow`() {
+        assertEquals(
+            ParseResult.Valid(Long.MAX_VALUE),
+            PaiseParser.parse("92233720368547758.07"),
+        )
+        assertEquals(
+            ParseResult.Valid(-Long.MAX_VALUE),
+            PaiseParser.parse("-92233720368547758.07", allowNegative = true),
+        )
+        assertTrue(PaiseParser.parse("92233720368547758.08") is ParseResult.Invalid)
+        assertTrue(PaiseParser.parse("-92233720368547758.08", allowNegative = true) is ParseResult.Invalid)
         assertTrue(PaiseParser.parse("999999999999999999") is ParseResult.Invalid)
     }
 }

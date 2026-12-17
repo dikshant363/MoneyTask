@@ -31,6 +31,9 @@ object PaiseParser {
         if (cleaned.isEmpty()) {
             return ParseResult.Invalid("Amount is required")
         }
+        if (cleaned.any { it == 'e' || it == 'E' }) {
+            return ParseResult.Invalid("Invalid numeric amount")
+        }
 
         val decimal = try {
             BigDecimal(cleaned)

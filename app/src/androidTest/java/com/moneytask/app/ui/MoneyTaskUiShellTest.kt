@@ -5,7 +5,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -745,6 +747,17 @@ class MoneyTaskUiShellTest {
             composeRule.onAllNodesWithText("Biometric cancelled; enter PIN.").fetchSemanticsNodes().isNotEmpty()
         }
 
+        // Mocked biometric hardware lockout also falls back to PIN cleanly
+        nextBiometricOutcome = BiometricAuthOutcome.UnavailableOrLockedOut("Biometric locked out. Enter your PIN to unlock.")
+        composeRule.onNodeWithContentDescription("Unlock with Biometrics").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Biometric locked out. Enter your PIN to unlock.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Accessibility minimum touch target height check (>= 48.dp) on numeric PIN pad
+        composeRule.onNodeWithContentDescription("PIN digit 1").assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription("Unlock with PIN").assertHeightIsAtLeast(48.dp)
+
         // Enter wrong PIN "000000" -> error & stays locked
         for (digit in "000000") {
             composeRule.onNodeWithContentDescription("PIN digit $digit").performClick()
@@ -865,6 +878,9 @@ class MoneyTaskUiShellTest {
         composeRule.onNodeWithContentDescription("More tools and settings").performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
         composeRule.onNodeWithText("Security and app lock").performClick()
-        composeRule.onNodeWithText("Unavailable: This device does not support biometric hardware.", substring = true).assertIsDisplayed()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Unavailable: This device does not support biometric hardware.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
     }
 }

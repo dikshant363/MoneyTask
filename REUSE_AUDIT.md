@@ -106,3 +106,14 @@
    - Lack of MoneyTask's core hybrid **MoneyTask <-> TaskPayment <-> Transaction** ledger model.
 2. **Decision:** Build MoneyTask cleanly from first principles with a single-app layered Kotlin/Compose architecture, reusing **vetted permissively-licensed libraries** (AndroidX Jetpack, Room, DataStore, WorkManager, Biometric, SQLCipher Community Edition, Tink/JCA Keystore, `kCSV`, and `kizitonwose/Calendar` if needed for the P1 calendar).
 3. All third-party licenses will be tracked in `THIRD_PARTY_NOTICES.md` and surfaced in the app's **More → About → Open-Source Licenses** screen.
+
+---
+
+## 4. Phase 10 QA Test Infrastructure Reuse Audit (`T-1001`)
+
+| Component | Existing Infrastructure | Reuse Decision | Gaps & Resolution |
+|---|---|---|---|
+| **Unit / Robolectric Suite** | `junit:4.13.2`, `robolectric:4.16`, `androidx.test:core-ktx:1.7.0`, `kotlinx-coroutines-test:1.10.2`, `androidx.room:room-testing:2.8.5`, `androidx.work:work-testing:2.11.2` across 19 test classes | **Reused 100%** (zero new test dependencies added) | Added boundary/overflow specs to `PaiseParserTest` + `InrFormatterTest`; added cross-feature regression tests in [Phase10CrossFeatureQaTest.kt](app/src/test/java/com/moneytask/app/qa/Phase10CrossFeatureQaTest.kt) (reusing existing Room in-memory + Fake `ReminderPrefs`/`ReminderScheduler` pattern) and isolated `DataStore` test injection via `DataStoreAppLockRepository.overrideDataStore` |
+| **Room Schema & Migration Harness** | `MigrationTestHelper` + `app/schemas/1.json..4.json` + SQLCipher `DatabaseMigrationTest` (`1->2`, `2->3`, `3->4`) | **Reused & Extended** | Added continuous multi-hop `1->4` validation (`migrate1To4ContinuousChainPreservesV1DataAndValidatesAllV4Constraints`), wrong SQLCipher key rejection, and 8-coroutine concurrent `DatabaseKeyManager` race verification in [DatabaseMigrationTest.kt](app/src/androidTest/java/com/moneytask/app/core/database/DatabaseMigrationTest.kt) |
+| **Compose UI & Activity Lifecycle Tests** | `androidx.compose.ui:ui-test-junit4`, `androidx.test.ext:junit:1.3.0`, `androidx.test.espresso:espresso-core:3.7.0` (`MoneyTaskUiShellTest`) | **Reused & Extended** | Added `BiometricAuthOutcome.UnavailableOrLockedOut` fallback & `48.dp` touch-target checks in [MoneyTaskUiShellTest.kt](app/src/androidTest/java/com/moneytask/app/ui/MoneyTaskUiShellTest.kt); added real `ActivityScenario<MainActivity>` + `createEmptyComposeRule()` configuration-recreation & `FLAG_SECURE` test in [MainActivityLifecycleQaTest.kt](app/src/androidTest/java/com/moneytask/app/ui/MainActivityLifecycleQaTest.kt) |
+| **Static Security & Release Pipeline** | `ManifestSecurityTest`, `./gradlew lintDebug`, `assembleDebug`, `assembleRelease` (R8) | **Reused** | Executed full offline Gradle build/lint/R8/manifest/dependency/logcat audit with zero extra CI tools or Gradle plugins required |

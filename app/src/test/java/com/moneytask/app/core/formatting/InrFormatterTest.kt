@@ -25,4 +25,17 @@ class InrFormatterTest {
     fun `formats negative values cleanly`() {
         assertEquals("-₹1,25,000.50", InrFormatter.format(-12_500_050L))
     }
+
+    @Test
+    fun `formats extreme Long values safely and rejects Long MIN_VALUE`() {
+        assertEquals("₹92,23,37,20,36,85,47,758.07", InrFormatter.format(Long.MAX_VALUE))
+        assertEquals("-₹92,23,37,20,36,85,47,758.07", InrFormatter.format(-Long.MAX_VALUE))
+        var threw = false
+        try {
+            InrFormatter.format(Long.MIN_VALUE)
+        } catch (_: IllegalArgumentException) {
+            threw = true
+        }
+        org.junit.Assert.assertTrue("Expected Long.MIN_VALUE to fail fast safely", threw)
+    }
 }

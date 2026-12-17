@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] — Phase 10: Quality Assurance & Full System Verification (2026-12-17)
+### Audited & Fixed
+- **Monetary Parsing Parity (`PaiseParser`):** Rejected scientific notation (`e`/`E`, e.g., `"1e5"`) directly inside `PaiseParser.parse` so all UI inputs (`TransactionEditor`, `Budgets`, `SavingsGoals`, `TaskEditor`) match `CsvEngine.parseStrictCsvPaise` rigor; verified `Long.MAX_VALUE`/`-Long.MAX_VALUE` boundary parsing and `InrFormatter` `Long.MIN_VALUE` fast-fail (`PaiseParserTest`, `InrFormatterTest`).
+- **Test Isolation Seam (`DataStoreAppLockRepository`):** Resolved a Robolectric multi-class DataStore singleton temp-dir leak (`AppLockDatabaseSeparationAndPersistenceTest`) by adding optional `overrideDataStore: DataStore<Preferences>? = null` in `AppLockStore.kt` while keeping the production delegate intact.
+- **Added Phase 10 Cross-Feature, Migration & Lifecycle QA Coverage (`T-1001..T-1008`):**
+  - `Phase10CrossFeatureQaTest`: Indian bank statement CSV import → encrypted `.mtbackup` → restore reconciliation across `ImportBatch`, accounts, and ledger; App Lock cooldown recovery (`29,999ms` blocked vs `30,000ms` reset) and exact `30s`/`1m`/`5m` timeout boundaries alongside backup restoration.
+  - `DatabaseMigrationTest`: Continuous `1 -> 4` `MigrationTestHelper` validation with v4 FK enforcement, wrong SQLCipher passphrase rejection, and 8-coroutine concurrent `DatabaseKeyManager` wrapped-key test.
+  - `MoneyTaskUiShellTest` & `MainActivityLifecycleQaTest`: Biometric lockout PIN fallback, `48.dp` touch targets, `MainActivity` `FLAG_SECURE`, and real `ActivityScenario.recreate()` configuration-change preservation.
+- **Verification:** Executed `compileDebugKotlin`, `testDebugUnitTest --rerun-tasks` (`65/65` PASS), `lintDebug` (`0` errors, `8` intentional dependency/AGP version advisories), `assembleDebug` (`32M`), `assembleRelease` (`11M` R8-minified w/ `lintVitalRelease` PASS), `connectedDebugAndroidTest` on `arf_api34` (`22/22` PASS), `NO_PROHIBITED_DEPS`, zero `Float`/`Double`/`Log.*`; published `PHASE_10_QA_REPORT.md`.
+
 ## [Unreleased] — Phase 9: Security Hardening & App Lock (2026-12-17)
 ### Added & Changed
 - **Application Lock & Biometrics (`T-901`):**
