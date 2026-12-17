@@ -13,6 +13,7 @@ import com.moneytask.app.feature.goals.SavingsGoalsViewModel
 import com.moneytask.app.feature.home.HomeViewModel
 import com.moneytask.app.feature.insights.InsightsViewModel
 import com.moneytask.app.feature.more.MorePreferencesViewModel
+import com.moneytask.app.feature.security.SecuritySettingsViewModel
 import com.moneytask.app.feature.tasks.TaskEditorViewModel
 import com.moneytask.app.feature.tasks.TasksViewModel
 import com.moneytask.app.feature.transactions.EditorTransactionMode
@@ -99,6 +100,12 @@ class MoneyTaskViewModelFactory(
             ledgerRepository = container.ledgerRepository,
             importBatchRepository = container.importBatchRepository,
             clock = container.clock,
+        ) as T
+
+        modelClass.isAssignableFrom(SecuritySettingsViewModel::class.java) -> SecuritySettingsViewModel(
+            appLockManager = container.appLockManager,
+            biometricAuthenticator = container.biometricAuthenticator,
+            appContext = container.applicationContext,
         ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

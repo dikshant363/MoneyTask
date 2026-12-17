@@ -5,7 +5,7 @@
 MoneyTask is a strictly local-only, offline-first Android personal finance and financial task management application built with Kotlin, Jetpack Compose, Material 3, and Room.
 
 ## Status
-**Current Phase:** Phase 8 (CSV Import/Export & Encrypted Backup/Restore) implemented & verified — awaiting commit approval and Phase 9 authorization.
+**Current Phase:** Phase 9 (Security Hardening & Application Lock) implemented & verified — awaiting commit approval and Phase 10 authorization.
 
 ## Core Guarantees
 - **100% Local-Only:** Zero `INTERNET` permission, zero cloud databases, zero analytics, zero telemetry, zero ads.

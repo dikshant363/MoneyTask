@@ -7,6 +7,11 @@ import com.moneytask.app.core.notifications.DataStoreReminderPreferencesReposito
 import com.moneytask.app.core.notifications.ReminderPreferencesRepository
 import com.moneytask.app.core.notifications.ReminderScheduler
 import com.moneytask.app.core.notifications.WorkManagerTaskReminderScheduler
+import com.moneytask.app.core.security.AndroidBiometricAuthenticator
+import com.moneytask.app.core.security.AppLockManager
+import com.moneytask.app.core.security.AppLockRepository
+import com.moneytask.app.core.security.BiometricAuthenticator
+import com.moneytask.app.core.security.DataStoreAppLockRepository
 import com.moneytask.app.core.security.DatabaseKeyManager
 import com.moneytask.app.data.repository.RoomAccountRepository
 import com.moneytask.app.data.repository.RoomBudgetRepository
@@ -37,9 +42,26 @@ class AppContainer(
     val dispatchers: DispatcherProvider = DefaultDispatcherProvider(),
     reminderPreferencesOverride: ReminderPreferencesRepository? = null,
     reminderSchedulerOverride: ReminderScheduler? = null,
+    appLockRepositoryOverride: AppLockRepository? = null,
+    biometricAuthenticatorOverride: BiometricAuthenticator? = null,
 ) {
+    val applicationContext: Context
+        get() = appContext.applicationContext
+
     val databaseKeyManager: DatabaseKeyManager by lazy {
         DatabaseKeyManager(appContext)
+    }
+    val appLockRepository: AppLockRepository by lazy {
+        appLockRepositoryOverride ?: DataStoreAppLockRepository(appContext)
+    }
+    val biometricAuthenticator: BiometricAuthenticator =
+        biometricAuthenticatorOverride ?: AndroidBiometricAuthenticator
+    val appLockManager: AppLockManager by lazy {
+        AppLockManager(
+            repository = appLockRepository,
+            clock = clock,
+            dispatchers = dispatchers,
+        )
     }
     val database: MoneyTaskDatabase by lazy {
         databaseOverride ?: MoneyTaskDatabase.createEncrypted(appContext, databaseKeyManager)

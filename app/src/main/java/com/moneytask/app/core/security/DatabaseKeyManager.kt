@@ -7,6 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -26,10 +28,9 @@ import javax.crypto.spec.GCMParameterSpec
 class DatabaseKeyManager(
     private val context: Context,
 ) {
-    private val lock = Any()
     private val secureRandom = SecureRandom()
 
-    fun getOrCreateDatabasePassphrase(): ByteArray = synchronized(lock) {
+    fun getOrCreateDatabasePassphrase(): ByteArray = synchronized(processLock) {
         val keyFile = File(context.noBackupFilesDir, KEY_FILE_NAME)
         if (keyFile.exists()) {
             return@synchronized unwrapKeyFile(keyFile)
@@ -87,11 +88,20 @@ class DatabaseKeyManager(
             }
             baos.toByteArray()
         }
-        val tempFile = File(parent, "$KEY_FILE_NAME.tmp")
-        tempFile.writeBytes(payload)
-        if (!tempFile.renameTo(target)) {
-            target.writeBytes(payload)
-            tempFile.delete()
+        val tempFile = File.createTempFile(KEY_FILE_NAME, ".tmp", parent)
+        try {
+            FileOutputStream(tempFile).use { fos ->
+                fos.write(payload)
+                fos.flush()
+                fos.fd.sync()
+            }
+            if (!tempFile.renameTo(target)) {
+                throw IOException("Failed to atomically persist wrapped database key")
+            }
+        } finally {
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
         }
     }
 
@@ -120,6 +130,7 @@ class DatabaseKeyManager(
     }
 
     companion object {
+        private val processLock = Any()
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEYSTORE_ALIAS = "moneytask_db_wrapping_key_v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

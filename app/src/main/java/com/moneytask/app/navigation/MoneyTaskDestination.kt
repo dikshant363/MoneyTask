@@ -66,6 +66,7 @@ object MoneyTaskRoutes {
     const val SAVINGS_GOALS = "goals"
     const val CALENDAR = "calendar"
     const val BACKUP_AND_RESTORE = "backup"
+    const val SECURITY = "security"
     const val TRANSACTION_EDITOR_PATTERN = "transaction/editor?mode={mode}&txId={txId}"
     const val TASK_EDITOR_PATTERN = "tasks/editor?taskId={taskId}"
 

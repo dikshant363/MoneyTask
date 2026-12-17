@@ -94,8 +94,8 @@
 ## Phase 9 — Security & Privacy Hardening
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |
 |---|---|---|---|---|---|---|
-| T-901 | Implement `AppLock` (`BiometricPrompt` + PBKDF2 PIN + lock timeout + `FLAG_SECURE` option) | P1 | T-303 | Plaintext PIN absent; lock triggers reliably after timeout | NOT_STARTED | — |
-| T-902 | Execute manifest permission audit, dependency audit, log-redaction & R8 hardening | P0 | T-802, T-901 | Zero `INTERNET`/SMS/broad storage permissions; zero sensitive logs | NOT_STARTED | — |
+| T-901 | Implement `AppLock` (`BiometricPrompt` + PBKDF2 PIN + lock timeout + `FLAG_SECURE` option) | P1 | T-303 | Plaintext PIN absent; lock triggers reliably after timeout | VERIFIED | `PinHasher`, `AppLockStore`, `BiometricAuthenticator`, `AppLockManager`, `AppLockGate`, `SecuritySettingsScreen`, `MainActivity`; `AppLockSecurityTest` (3), `AppLockDatabaseSeparationAndPersistenceTest` (1), `DatabaseMigrationTest`, `MoneyTaskUiShellTest` (`p9_security_settings.png`, `p9_applock_screen.png`, `Window ... SECURE`) |
+| T-902 | Execute manifest permission audit, dependency audit, log-redaction & R8 hardening | P0 | T-802, T-901 | Zero `INTERNET`/SMS/broad storage permissions; zero sensitive logs | VERIFIED | Merged debug & release manifests audited; `releaseRuntimeClasspath` telemetry-free; `assembleRelease` R8 (`11M`) PASS; `ManifestSecurityTest`, `lintDebug` (0 errors, 8 version warnings), zero `Float`/`Double`/`Log.*` in financial/app code, live `logcat` clean; fixed `DatabaseKeyManager` process lock + atomic `File.createTempFile` + `fd.sync()` + `renameTo` |
 
 ## Phase 10 — Quality Assurance
 | ID | Task | Priority | Dependencies | Acceptance Criteria | Status | Evidence |

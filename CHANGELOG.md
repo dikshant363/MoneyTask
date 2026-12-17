@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — Phase 9: Security Hardening & App Lock (2026-12-17)
+### Added & Changed
+- **Application Lock & Biometrics (`T-901`):**
+  - Added `PinHasher` (6–8 digit numeric PIN, fresh 16-byte `SecureRandom` salt, `210,000`-iteration PBKDF2-HMAC-SHA256, constant-time `MessageDigest.isEqual`, buffer zeroing) and `AppLockStore` (`DataStoreAppLockRepository` wiping hash/salt on disable).
+  - Added `BiometricAuthenticator` (`BIOMETRIC_STRONG` + `"Use PIN"` negative button, hardware/enrollment inspection, cancellation/lockout PIN fallback) and `AppLockManager` (`Mutex` + `AtomicLong` biometric challenge token, lifecycle lock timeout `IMMEDIATE`/`30s`/`1m`/`5m` ignoring config changes, persisted `30s..300s` cooldown throttling).
+  - Updated `MainActivity` (`FragmentActivity`, `DefaultLifecycleObserver`, reactive `WindowManager.LayoutParams.FLAG_SECURE`) and `MoneyTaskAppShell` (`MoneyTaskRoutes.SECURITY`, live `Security & app lock` entry in `MoreScreen`), wrapped inside `AppLockGate` (`key(...)` slot-separated unmount-while-locked gate + custom non-IME `AppLockScreen` numeric keypad and `SecuritySettingsScreen`).
+- **Hardening, Concurrency Fix & Release Audit (`T-902`):**
+  - Fixed a multi-instance concurrency race in `DatabaseKeyManager` by enforcing a companion-level `processLock` and unique `File.createTempFile` + `fd.sync()` + POSIX `renameTo` writes for `moneytask_db_key.bin`.
+  - Audited merged debug & release `AndroidManifest.xml` (zero `INTERNET`/SMS/location/exact-alarm/broad storage; `allowBackup="false"`, `usesCleartextTraffic="false"`), `releaseRuntimeClasspath` dependencies, `Float`/`Double` and `Log.*` source absence, and emulator runtime `logcat` + `FLAG_SECURE` window enforcement (`SECURE` flag + 0-byte `screencap` block).
+- **Verification:** Verified after all code/test edits with `62` JVM unit tests (`testDebugUnitTest --rerun-tasks`, 0 fail, 0 skip), `18` connected Android tests (`connectedDebugAndroidTest` on `arf_api34`, 0 fail, 0 skip), `lintDebug` (`0` errors, `8` dependency/AGP version warnings), `assembleDebug` (`33M`), `assembleRelease` (`11M` R8-minified APK w/ `lintVitalRelease` PASS), and emulator screenshots (`p9_security_settings.png`, `p9_applock_screen.png`).
+
 ## [Unreleased] — Phase 8: CSV Import/Export & Encrypted Backup/Restore (2026-12-16)
 ### Added & Changed
 - **CSV Export & Import (`T-801`):** Added deterministic UTF-8 `moneytask-csv-v1` engine (`CsvEngine.kt` powered by MIT `kcsv:2.2.0`), 250-row paged streaming export (`TransactionDao.getTransactionsPage`), Indian bank & MoneyTask header auto-detection (`TYPE_COLUMN`, `DEBIT_CREDIT_COLUMNS`, `SIGNED_AMOUNT`), strict `BigDecimal` paise parsing (`>2` decimals, `NaN`, `Infinity`, overflow, binary NUL-bytes, and unclosed quotes rejected cleanly), exact-ID + composite + intra-file duplicate detection, `ImportBatchEntity` tracking, and atomic transactional import (`RoomPortabilityRepository.commitCsvImport`).

@@ -11,7 +11,12 @@ import com.moneytask.app.core.notifications.ReminderPreferences
 import com.moneytask.app.core.notifications.ReminderPreferencesRepository
 import com.moneytask.app.core.notifications.ReminderScheduler
 import com.moneytask.app.core.portability.FinancialIntegrityValidator
+import com.moneytask.app.core.security.AppLockManager
+import com.moneytask.app.core.security.AppLockRepository
+import com.moneytask.app.core.security.AppLockSettings
+import com.moneytask.app.core.security.AppLockTimeout
 import com.moneytask.app.core.security.DatabaseKeyManager
+import com.moneytask.app.core.security.PinHasher
 import com.moneytask.app.data.repository.RoomAccountRepository
 import com.moneytask.app.data.repository.RoomBudgetRepository
 import com.moneytask.app.data.repository.RoomCategoryRepository
@@ -461,6 +466,75 @@ class DatabaseMigrationTest {
         } finally {
             dstDb2.close()
             context.deleteDatabase(dstDbName)
+        }
+    }
+
+    @Test
+    fun encryptedSqlCipherRemainsIndependentOfAppLockPinChangesAndDisable() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val dbName = "test_encrypted_p9_sep.db"
+        context.deleteDatabase(dbName)
+
+        val clock = object : ClockProvider {
+            override fun nowInstant(): Instant = Instant.ofEpochMilli(1_771_300_000_000L)
+            override fun today(): LocalDate = LocalDate.of(2026, 12, 17)
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+        }
+        val dispatchers = DefaultDispatcherProvider()
+        val keyBefore = keyManager.getOrCreateDatabasePassphrase()
+        val lockRepo = object : AppLockRepository {
+            private val flow = MutableStateFlow(AppLockSettings())
+            override fun observeSettings(): Flow<AppLockSettings> = flow
+            override suspend fun getSettings(): AppLockSettings = flow.value
+            override suspend fun saveEnabledWithPin(
+                verifier: PinHasher.DerivedPinVerifier,
+                biometricEnabled: Boolean,
+                timeout: AppLockTimeout,
+                flagSecureEnabled: Boolean,
+            ) {
+                flow.value = flow.value.copy(
+                    isEnabled = true,
+                    biometricEnabled = biometricEnabled,
+                    timeout = timeout,
+                    flagSecureEnabled = flagSecureEnabled,
+                    pinHashBase64 = verifier.hashBase64,
+                    pinSaltBase64 = verifier.saltBase64,
+                    kdfIterations = verifier.iterations,
+                )
+            }
+            override suspend fun updatePin(verifier: PinHasher.DerivedPinVerifier) {
+                flow.value = flow.value.copy(pinHashBase64 = verifier.hashBase64, pinSaltBase64 = verifier.saltBase64, kdfIterations = verifier.iterations)
+            }
+            override suspend fun disableAppLock() {
+                flow.value = AppLockSettings()
+            }
+            override suspend fun setBiometricEnabled(enabled: Boolean) { flow.value = flow.value.copy(biometricEnabled = enabled) }
+            override suspend fun setTimeout(timeout: AppLockTimeout) { flow.value = flow.value.copy(timeout = timeout) }
+            override suspend fun setFlagSecureEnabled(enabled: Boolean) { flow.value = flow.value.copy(flagSecureEnabled = enabled) }
+            override suspend fun recordFailedAttempt(failedAttempts: Int, lockoutUntilEpochMillis: Long) = Unit
+            override suspend fun resetFailedAttempts() = Unit
+        }
+        val lockManager = AppLockManager(lockRepo, clock, dispatchers, kdfIterations = 100_000)
+        lockManager.initialize()
+        assertTrue(lockManager.setupPinAndEnable("135790".toCharArray(), "135790".toCharArray(), enableBiometric = false) is AppResult.Success)
+        assertTrue(lockManager.changePin("135790".toCharArray(), "246810".toCharArray(), "246810".toCharArray()) is AppResult.Success)
+        assertTrue(lockManager.disableAppLock("246810".toCharArray()) is AppResult.Success)
+
+        val keyAfter = keyManager.getOrCreateDatabasePassphrase()
+        assertTrue(keyBefore.contentEquals(keyAfter))
+
+        val db = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(keyAfter))
+            .build()
+        try {
+            val accRepo = RoomAccountRepository(db, clock, dispatchers)
+            val bank = (accRepo.createAccount("SBI", AccountType.BANK, 250_000L) as AppResult.Success).value
+            assertEquals(250_000L, accRepo.observeNetWorthPaise().first())
+            assertEquals("SBI", bank.name)
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
         }
     }
 }

@@ -52,6 +52,8 @@ import com.moneytask.app.feature.more.MoreDetailPlaceholderScreen
 import com.moneytask.app.feature.more.MorePreferencesViewModel
 import com.moneytask.app.feature.more.MoreScreen
 import com.moneytask.app.feature.more.MoreSection
+import com.moneytask.app.feature.security.SecuritySettingsScreen
+import com.moneytask.app.feature.security.SecuritySettingsViewModel
 import com.moneytask.app.feature.tasks.TaskEditorScreen
 import com.moneytask.app.feature.tasks.TaskEditorViewModel
 import com.moneytask.app.feature.tasks.TasksScreen
@@ -85,6 +87,7 @@ fun MoneyTaskAppShell(
     val calendarViewModel: FinancialCalendarViewModel = viewModel(factory = factory)
     val morePrefsViewModel: MorePreferencesViewModel = viewModel(factory = factory)
     val backupAndRestoreViewModel: BackupAndRestoreViewModel = viewModel(factory = factory)
+    val securitySettingsViewModel: SecuritySettingsViewModel = viewModel(factory = factory)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -269,6 +272,9 @@ fun MoneyTaskAppShell(
                             MoreSection.BACKUP_AND_RESTORE -> navController.navigate(MoneyTaskRoutes.BACKUP_AND_RESTORE) {
                                 launchSingleTop = true
                             }
+                            MoreSection.SECURITY_AND_APP_LOCK -> navController.navigate(MoneyTaskRoutes.SECURITY) {
+                                launchSingleTop = true
+                            }
                             else -> navController.navigate(MoneyTaskRoutes.moreDetail(section.id)) {
                                 launchSingleTop = true
                             }
@@ -393,6 +399,22 @@ fun MoneyTaskAppShell(
                     onDecryptAndValidateRestore = backupAndRestoreViewModel::decryptAndValidateRestoreBackup,
                     onConfirmAndApplyRestore = backupAndRestoreViewModel::confirmAndApplyBackupRestore,
                     onCancelPendingRestore = backupAndRestoreViewModel::cancelPendingRestore,
+                )
+            }
+
+            composable(MoneyTaskRoutes.SECURITY) {
+                val state by securitySettingsViewModel.uiState.collectAsStateWithLifecycle()
+                SecuritySettingsScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onEnableWithPin = securitySettingsViewModel::enableAppLockWithPin,
+                    onChangePin = securitySettingsViewModel::changePin,
+                    onDisableWithPin = securitySettingsViewModel::disableAppLock,
+                    onSetBiometricEnabled = securitySettingsViewModel::setBiometricEnabled,
+                    onSelectTimeout = securitySettingsViewModel::setTimeout,
+                    onSetFlagSecureEnabled = securitySettingsViewModel::setFlagSecureEnabled,
+                    onLockNow = securitySettingsViewModel::lockNow,
+                    onClearStatusMessage = securitySettingsViewModel::clearStatusMessage,
                 )
             }
 

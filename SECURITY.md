@@ -40,9 +40,13 @@ MoneyTask stores sensitive personal financial records strictly on the owner's An
 ---
 
 ## 4. App Lock Authentication (Separate from DB Key)
-- **Options:** Biometric (`androidx.biometric.BiometricPrompt`) and/or 4–6 digit app PIN.
-- **PIN Storage:** Derived via `PBKDF2WithHmacSHA256` with a 16-byte `SecureRandom` salt and `>= 100,000` iterations, compared via constant-time `MessageDigest.isEqual` (never plaintext).
-- **Lock Behavior:** Configurable lock timeout (`Immediate`, `30s`, `1m`, `5m`); `FLAG_SECURE` support to mask app-switcher thumbnails.
+- **Strict Layer Separation:** Application Lock (`AppLockManager`) protects interactive UI/navigation access and **never** replaces SQLCipher DB encryption (`DatabaseKeyManager`), **never** uses the app PIN as the database encryption key, and **never** allows disabling App Lock or changing the PIN to alter or re-encrypt `moneytask_ledger.db` / `.mtbackup`.
+- **PIN Policy & Hashing (`PinHasher`):** Enforces a **6–8 digit** numeric PIN (rejecting shorter 4-digit PINs). Derived via `PBKDF2WithHmacSHA256` with a fresh 16-byte `SecureRandom` salt and **`210,000` iterations**, compared via constant-time `MessageDigest.isEqual` over zeroed `CharArray`/`ByteArray` buffers. Only salted hash, salt, and iteration count are stored in `DataStoreAppLockRepository` (`moneytask_applock_prefs`), and hash/salt are wiped immediately on `disableAppLock()`.
+- **Biometric Authentication (`AndroidBiometricAuthenticator`):** Uses `androidx.biometric:biometric:1.1.0` (`BiometricManager.Authenticators.BIOMETRIC_STRONG`) with an explicit `"Use PIN"` negative button. Checks hardware/enrollment state (`AVAILABLE`, `NONE_ENROLLED`, `NO_HARDWARE`, `UNAVAILABLE`). Cancellation, hardware lockout, and unavailability fall back strictly to PIN without ever exposing PIN material or bypassing authentication. Each prompt binds a monotonic `AtomicLong` challenge ID to reject stale callbacks.
+- **Brute-Force Throttling:** Persisted failure counter across restarts with exponential cooldown (`5` failures → `30s`, `6` → `60s`, `7` → `120s`, `8+` → `300s`).
+- **Centralized Gate & Lifecycle Enforcement (`MainActivity`, `AppLockGate`):** `MainActivity` extends `FragmentActivity`, tracks `Process`/`DefaultLifecycleObserver` (`onStart`/`onStop`, ignoring `isChangingConfigurations` rotations), locks on cold launch and after configured timeout (`IMMEDIATE`, `30s`, `1m`, `5m`, plus backward clock jumps), and wraps `MoneyTaskAppShell` inside `AppLockGate`. When locked, `MoneyTaskAppShell` is unmounted from composition (zero sensitive data in composition/UI tree/saved state).
+- **Screen & Recent-Apps Privacy:** Applies `WindowManager.LayoutParams.FLAG_SECURE` when enabled (defaulting ON when enabling App Lock, independently toggleable in `More → Security & app lock`), verified on Android 14 emulator (`Window ... SECURE` + `screencap` returning 0 bytes).
+- **Honest Threat-Model Boundaries:** Local App Lock + `FLAG_SECURE` protect against casual shoulder surfing, recent-apps previews, unattended unlocked phones, and repeated PIN guessing. They **cannot** defeat a rooted/compromised OS, physical bootloader unlock without file-based encryption, or unrestricted physical access by a privileged attacker (disclosed transparently in UI).
 
 ---
 

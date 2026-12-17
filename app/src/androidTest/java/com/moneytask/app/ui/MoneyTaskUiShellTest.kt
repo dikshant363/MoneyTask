@@ -30,10 +30,18 @@ import com.moneytask.app.core.database.MoneyTaskDatabase
 import com.moneytask.app.core.notifications.ReminderPreferences
 import com.moneytask.app.core.notifications.ReminderPreferencesRepository
 import com.moneytask.app.core.notifications.ReminderScheduler
+import com.moneytask.app.core.security.AppLockRepository
+import com.moneytask.app.core.security.AppLockSettings
+import com.moneytask.app.core.security.AppLockTimeout
+import com.moneytask.app.core.security.BiometricAuthOutcome
+import com.moneytask.app.core.security.BiometricAuthenticator
+import com.moneytask.app.core.security.BiometricCapability
+import com.moneytask.app.core.security.PinHasher
 import com.moneytask.app.domain.model.MoneyTask
 import com.moneytask.app.feature.backup.BackupAndRestoreScreen
 import com.moneytask.app.feature.backup.BackupAndRestoreViewModel
 import com.moneytask.app.feature.backup.BackupSectionTab
+import com.moneytask.app.feature.security.AppLockGate
 import com.moneytask.app.navigation.MoneyTaskAppShell
 import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.theme.MoneyTaskTheme
@@ -89,12 +97,57 @@ class MoneyTaskUiShellTest {
             override fun cancelForTask(taskId: String) = Unit
             override fun triggerImmediateReconciliation() = Unit
         }
+        val inMemoryAppLockRepo = object : AppLockRepository {
+            private val flow = MutableStateFlow(AppLockSettings())
+            override fun observeSettings(): Flow<AppLockSettings> = flow
+            override suspend fun getSettings(): AppLockSettings = flow.value
+            override suspend fun saveEnabledWithPin(
+                verifier: PinHasher.DerivedPinVerifier,
+                biometricEnabled: Boolean,
+                timeout: AppLockTimeout,
+                flagSecureEnabled: Boolean,
+            ) {
+                flow.value = flow.value.copy(
+                    isEnabled = true,
+                    biometricEnabled = biometricEnabled,
+                    timeout = timeout,
+                    flagSecureEnabled = flagSecureEnabled,
+                    pinHashBase64 = verifier.hashBase64,
+                    pinSaltBase64 = verifier.saltBase64,
+                    kdfIterations = verifier.iterations,
+                )
+            }
+            override suspend fun updatePin(verifier: PinHasher.DerivedPinVerifier) {
+                flow.value = flow.value.copy(pinHashBase64 = verifier.hashBase64, pinSaltBase64 = verifier.saltBase64, kdfIterations = verifier.iterations)
+            }
+            override suspend fun disableAppLock() { flow.value = AppLockSettings() }
+            override suspend fun setBiometricEnabled(enabled: Boolean) { flow.value = flow.value.copy(biometricEnabled = enabled) }
+            override suspend fun setTimeout(timeout: AppLockTimeout) { flow.value = flow.value.copy(timeout = timeout) }
+            override suspend fun setFlagSecureEnabled(enabled: Boolean) { flow.value = flow.value.copy(flagSecureEnabled = enabled) }
+            override suspend fun recordFailedAttempt(failedAttempts: Int, lockoutUntilEpochMillis: Long) {
+                flow.value = flow.value.copy(failedAttempts = failedAttempts, lockoutUntilEpochMillis = lockoutUntilEpochMillis)
+            }
+            override suspend fun resetFailedAttempts() {
+                flow.value = flow.value.copy(failedAttempts = 0, lockoutUntilEpochMillis = 0L)
+            }
+        }
         testContainer = AppContainer(
             appContext = context,
             databaseOverride = testDb,
             clock = fixedClock,
             reminderPreferencesOverride = fakePrefs,
             reminderSchedulerOverride = fakeScheduler,
+            appLockRepositoryOverride = inMemoryAppLockRepo,
+            biometricAuthenticatorOverride = object : BiometricAuthenticator {
+                override fun checkCapability(context: Context): BiometricCapability = BiometricCapability.AVAILABLE
+                override fun authenticate(
+                    activity: androidx.activity.ComponentActivity,
+                    title: String,
+                    subtitle: String,
+                    negativeButtonText: String,
+                    onOutcome: (BiometricAuthOutcome) -> Unit,
+                ): () -> Unit = {}
+            },
         )
         runBlocking {
             testContainer.categoryRepository.seedDefaultCategories()
@@ -148,9 +201,9 @@ class MoneyTaskUiShellTest {
         composeRule.onNodeWithText("No budgets configured yet").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back").performClick()
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
-        composeRule.onNodeWithText("Security and app lock").performClick()
-        composeRule.onNodeWithText("Scheduled: Phase 9").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("About"))
+        composeRule.onNodeWithText("About").performClick()
+        composeRule.onNodeWithText("Scheduled: Phase 11 (full license viewer)").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back to More").performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Appearance preview"))
         composeRule.onNodeWithText("Appearance preview").assertIsDisplayed()
@@ -610,5 +663,208 @@ class MoneyTaskUiShellTest {
         composeRule.waitUntil(10_000L) {
             composeRule.onAllNodesWithText("Restore completed safely").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun phase9SecuritySettingsAppLockGatePinAndBiometricFallbackWorkEndToEnd() {
+        var biometricCapability = BiometricCapability.AVAILABLE
+        var nextBiometricOutcome: BiometricAuthOutcome = BiometricAuthOutcome.FallbackToPin("Biometric cancelled; enter PIN.")
+        val bioContainer = AppContainer(
+            appContext = ApplicationProvider.getApplicationContext(),
+            databaseOverride = testDb,
+            clock = fixedClock,
+            reminderPreferencesOverride = testContainer.reminderPreferencesRepository,
+            reminderSchedulerOverride = testContainer.reminderScheduler,
+            appLockRepositoryOverride = testContainer.appLockRepository,
+            biometricAuthenticatorOverride = object : BiometricAuthenticator {
+                override fun checkCapability(context: Context): BiometricCapability = biometricCapability
+                override fun authenticate(
+                    activity: androidx.activity.ComponentActivity,
+                    title: String,
+                    subtitle: String,
+                    negativeButtonText: String,
+                    onOutcome: (BiometricAuthOutcome) -> Unit,
+                ): () -> Unit {
+                    onOutcome(nextBiometricOutcome)
+                    return {}
+                }
+            },
+        )
+
+        composeRule.setContent {
+            MoneyTaskTheme(themeMode = ThemeMode.LIGHT) {
+                AppLockGate(
+                    appLockManager = bioContainer.appLockManager,
+                    biometricAuthenticator = bioContainer.biometricAuthenticator,
+                    clock = bioContainer.clock,
+                    autoPromptBiometrics = false,
+                ) {
+                    MoneyTaskAppShell(
+                        container = bioContainer,
+                        themeMode = ThemeMode.LIGHT,
+                        onSelectThemeMode = {},
+                    )
+                }
+            }
+        }
+
+        // Open More -> Security and app lock
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
+        composeRule.onNodeWithText("Security and app lock").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock Off").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Enable App Lock with 6-digit PIN "135790"
+        composeRule.onNodeWithContentDescription("Toggle App Lock").performClick()
+        composeRule.onNodeWithText("New PIN (6–8 digits)").performTextInput("135790")
+        composeRule.onNodeWithText("Confirm new PIN").performTextInput("135790")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText("Save & Enable").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock Active").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Change timeout chip to "After 30 seconds" and click "Lock Now"
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Lock timeout After 30 seconds"))
+        composeRule.onNodeWithContentDescription("Lock timeout After 30 seconds").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Lock app now"))
+        composeRule.onNodeWithContentDescription("Lock app now").performClick()
+
+        // Gate must now show "Unlock MoneyTask" and hide Security screen
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Unlock MoneyTask").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("App Lock Active").assertDoesNotExist()
+
+        // Mocked biometric cancellation falls back to PIN without unlocking
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Unlock with Biometrics"))
+        composeRule.onNodeWithContentDescription("Unlock with Biometrics").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Biometric cancelled; enter PIN.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Enter wrong PIN "000000" -> error & stays locked
+        for (digit in "000000") {
+            composeRule.onNodeWithContentDescription("PIN digit $digit").performClick()
+        }
+        composeRule.onNodeWithContentDescription("Unlock with PIN").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Incorrect PIN", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Enter valid PIN "135790" -> unlocks cleanly back into protected shell
+        for (digit in "135790") {
+            composeRule.onNodeWithContentDescription("PIN digit $digit").performClick()
+        }
+        composeRule.onNodeWithContentDescription("Unlock with PIN").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithContentDescription("More tools and settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
+        composeRule.onNodeWithText("Security and app lock").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock Active").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Change PIN -> 246810, then Lock Now & unlock via mocked Biometric Succeeded
+        composeRule.onNodeWithText("Change PIN").performClick()
+        composeRule.onNodeWithText("Current PIN").performTextInput("135790")
+        composeRule.onNodeWithText("New PIN (6–8 digits)").performTextInput("246810")
+        composeRule.onNodeWithText("Confirm new PIN").performTextInput("246810")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText("Update PIN").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock PIN updated without modifying database encryption.").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        nextBiometricOutcome = BiometricAuthOutcome.Succeeded
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Lock app now"))
+        composeRule.onNodeWithContentDescription("Lock app now").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Unlock MoneyTask").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Unlock with Biometrics"))
+        composeRule.onNodeWithContentDescription("Unlock with Biometrics").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithContentDescription("More tools and settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
+        composeRule.onNodeWithText("Security and app lock").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock Active").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Disable App Lock with updated PIN "246810"
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Toggle App Lock"))
+        composeRule.onNodeWithContentDescription("Toggle App Lock").performClick()
+        composeRule.onNodeWithText("Current PIN").performTextInput("246810")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText("Disable Lock").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("App Lock Off").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun phase9BiometricUnavailableRendersPinOnlyFallbackAndDisablesBiometricToggle() {
+        val noBioContainer = AppContainer(
+            appContext = ApplicationProvider.getApplicationContext(),
+            databaseOverride = testDb,
+            clock = fixedClock,
+            reminderPreferencesOverride = testContainer.reminderPreferencesRepository,
+            reminderSchedulerOverride = testContainer.reminderScheduler,
+            appLockRepositoryOverride = testContainer.appLockRepository,
+            biometricAuthenticatorOverride = object : BiometricAuthenticator {
+                override fun checkCapability(context: Context): BiometricCapability = BiometricCapability.NO_HARDWARE
+                override fun authenticate(
+                    activity: androidx.activity.ComponentActivity,
+                    title: String,
+                    subtitle: String,
+                    negativeButtonText: String,
+                    onOutcome: (BiometricAuthOutcome) -> Unit,
+                ): () -> Unit = {}
+            },
+        )
+        runBlocking {
+            noBioContainer.appLockManager.initialize()
+            noBioContainer.appLockManager.setupPinAndEnable("135790".toCharArray(), "135790".toCharArray(), enableBiometric = false)
+            noBioContainer.appLockManager.lockNow()
+        }
+
+        composeRule.setContent {
+            MoneyTaskTheme(themeMode = ThemeMode.LIGHT) {
+                AppLockGate(
+                    appLockManager = noBioContainer.appLockManager,
+                    biometricAuthenticator = noBioContainer.biometricAuthenticator,
+                    clock = noBioContainer.clock,
+                    autoPromptBiometrics = false,
+                ) {
+                    MoneyTaskAppShell(
+                        container = noBioContainer,
+                        themeMode = ThemeMode.LIGHT,
+                        onSelectThemeMode = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Unlock MoneyTask").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Unlock with Biometrics").assertDoesNotExist()
+        for (digit in "135790") {
+            composeRule.onNodeWithContentDescription("PIN digit $digit").performClick()
+        }
+        composeRule.onNodeWithContentDescription("Unlock with PIN").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithContentDescription("More tools and settings").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
+        composeRule.onNodeWithText("Security and app lock").performClick()
+        composeRule.onNodeWithText("Unavailable: This device does not support biometric hardware.", substring = true).assertIsDisplayed()
     }
 }

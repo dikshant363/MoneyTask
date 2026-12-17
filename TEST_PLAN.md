@@ -43,8 +43,13 @@
 - Task creation, completion, reschedule, and payment linking.
 - Search, account/category filters, dark/light mode rendering, empty/error states, and touch-target / `contentDescription` semantics checks.
 
+- App Lock & Security Hardening (Phase 9):
+  - `PinHasher` 6–8 digit validation, 16-byte random salt uniqueness, `210,000`-iteration PBKDF2-HMAC-SHA256 verification, and constant-time equality (`AppLockSecurityTest`).
+  - `AppLockManager` state transitions, persisted cooldown throttling (`5->30s`..`8+->300s`), lock timeouts (`IMMEDIATE`, `30s`, `1m`, `5m`, clock rollback), config-change preservation, stale biometric `AtomicLong` challenge rejection, and SQLCipher DB key + `.mtbackup` independence (`AppLockSecurityTest`, `AppLockDatabaseSeparationAndPersistenceTest`, `DatabaseMigrationTest` SQLCipher PIN-change/disable reopen test).
+  - Interactive `More → Security & app lock` setup/change/disable PIN, timeout selection, biometric cancellation PIN fallback, biometric hardware-unavailable PIN-only UI, and `AppLockGate` unmount protection (`MoneyTaskUiShellTest`: `62` JVM unit tests + `18` connected Android tests PASS).
+
 ## 5. Security & Release Verification
-- Merged `AndroidManifest.xml` inspection: zero `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_SMS`, or broad storage permissions.
-- Gradle dependency report check: zero Firebase, telemetry, analytics, or advertising artifacts.
-- Source grep check: zero `Float`/`Double` monetary fields and zero sensitive `Log.*` statements.
-- `./gradlew lint`, `./gradlew testDebugUnitTest`, `./gradlew assembleDebug`, `./gradlew assembleRelease` (with signing check), and device/emulator offline installation check.
+- Merged `AndroidManifest.xml` (debug & release) inspection: zero `INTERNET`, `READ_SMS`, `RECEIVE_SMS`, `READ_CONTACTS`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`, `SCHEDULE_EXACT_ALARM`, or location permissions; `allowBackup="false"`, `usesCleartextTraffic="false"`. (`androidx.work` merges read-only `ACCESS_NETWORK_STATE` for WorkManager constraints; zero sockets/HTTP.)
+- Gradle `releaseRuntimeClasspath` dependency audit: zero Firebase, analytics, crash telemetry, HTTP client, or advertising artifacts.
+- Source & logcat grep check: zero `Float`/`Double` monetary fields, zero `Log.*` statements in `app/src/main/`, and clean emulator `logcat`.
+- `./gradlew lintDebug` (0 errors, 8 intentional version advisories), `./gradlew testDebugUnitTest` (62/62 PASS), `./gradlew connectedDebugAndroidTest` (18/18 PASS), `./gradlew assembleDebug` (33M APK), `./gradlew assembleRelease` (11M R8-minified APK w/ `lintVitalRelease` PASS), and emulator `FLAG_SECURE` (`Window ... SECURE` + `screencap` blocked) verified.
