@@ -3,10 +3,20 @@ package com.moneytask.app.domain.repository
 import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.domain.model.Account
 import com.moneytask.app.domain.model.AccountType
+import com.moneytask.app.domain.model.BackupContainerHeader
+import com.moneytask.app.domain.model.BackupCreateResult
+import com.moneytask.app.domain.model.BackupRestorePreview
+import com.moneytask.app.domain.model.BackupRestoreResult
 import com.moneytask.app.domain.model.Budget
 import com.moneytask.app.domain.model.BudgetEvaluation
 import com.moneytask.app.domain.model.Category
 import com.moneytask.app.domain.model.CategoryType
+import com.moneytask.app.domain.model.CsvColumnMapping
+import com.moneytask.app.domain.model.CsvDuplicateResolution
+import com.moneytask.app.domain.model.CsvExportResult
+import com.moneytask.app.domain.model.CsvImportPreview
+import com.moneytask.app.domain.model.CsvImportResult
+import com.moneytask.app.domain.model.CsvParsedDocument
 import com.moneytask.app.domain.model.GoalAllocation
 import com.moneytask.app.domain.model.GoalStatus
 import com.moneytask.app.domain.model.ImportBatch
@@ -21,6 +31,8 @@ import com.moneytask.app.domain.model.TaskPriority
 import com.moneytask.app.domain.model.TaskType
 import com.moneytask.app.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.LocalDate
 
 data class CategoryWithUsage(
@@ -227,4 +239,43 @@ interface GoalRepository {
 interface ImportBatchRepository {
     fun observeBatches(): Flow<List<ImportBatch>>
     suspend fun recordBatch(batch: ImportBatch): AppResult<Unit>
+}
+
+interface PortabilityRepository {
+    suspend fun exportTransactionsCsv(outputStream: OutputStream): AppResult<CsvExportResult>
+
+    suspend fun parseCsvDocument(
+        sourceName: String,
+        inputStream: InputStream,
+    ): AppResult<CsvParsedDocument>
+
+    suspend fun previewCsvImport(
+        document: CsvParsedDocument,
+        mapping: CsvColumnMapping,
+    ): AppResult<CsvImportPreview>
+
+    suspend fun commitCsvImport(
+        preview: CsvImportPreview,
+        potentialDuplicateResolutions: Map<Int, CsvDuplicateResolution>,
+    ): AppResult<CsvImportResult>
+
+    suspend fun createEncryptedBackup(
+        passphrase: CharArray,
+        confirmPassphrase: CharArray,
+        outputStream: OutputStream,
+    ): AppResult<BackupCreateResult>
+
+    suspend fun inspectEncryptedBackupHeader(
+        containerBytes: ByteArray,
+    ): AppResult<BackupContainerHeader>
+
+    suspend fun decryptAndValidateBackupForRestore(
+        sourceName: String,
+        containerBytes: ByteArray,
+        passphrase: CharArray,
+    ): AppResult<Pair<BackupRestorePreview, ByteArray>>
+
+    suspend fun applyValidatedBackupRestore(
+        decryptedArchiveJson: ByteArray,
+    ): AppResult<BackupRestoreResult>
 }

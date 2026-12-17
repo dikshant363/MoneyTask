@@ -12,8 +12,8 @@ This file tracks every third-party library and open-source notice planned or int
 | Kotlin Stdlib, Coroutines & Serialization | `org.jetbrains.kotlin*`, `org.jetbrains.kotlinx*` | Kotlin `2.2.21`, Coroutines `1.10.2`, Serialization JSON `1.8.1` | Apache License 2.0 | Language runtime, reactive `Flow`, & schema/backup JSON | Standard Apache-2.0 notice |
 | Core Library Desugaring | `com.android.tools:desugar_jdk_libs` | `2.1.5` | GPL-2.0 w/ Classpath Exception | `java.time` support on Android API 23–25 | Standard classpath exception |
 | SQLCipher for Android (Community Edition) | `net.zetetic:sqlcipher-android` | `4.21.0` | BSD-style License (Zetetic LLC) | AES-256 SQLite database encryption (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`) | **Yes** — include Zetetic BSD license notice in More → About → Open-Source Licenses |
-| kCSV | `net.codinux.csv:kcsv` | `2.2.0` | MIT License | RFC 4180 CSV parsing & writing for bank statement import/export | Include MIT notice |
-| Compose Calendar *(optional for P1 Calendar)* | `com.kizitonwose.calendar:compose` | `2.x` *(not yet added)* | MIT License | Financial calendar month/week grid | Include MIT notice |
+| kCSV | `net.codinux.csv:kcsv` | `2.2.0` | MIT License | RFC 4180 streaming CSV parsing & writing (integrated in Phase 8 `CsvEngine`) | Include MIT notice |
+| Compose Calendar *(optional for P1 Calendar)* | `com.kizitonwose.calendar:compose` | `2.x` *(not added; custom grid built in Phase 7)* | MIT License | Custom Compose grid rendered directly in `FinancialCalendarScreen` | Not used in binary |
 
 ## 2. Candidate Repositories Audited (No Code Copied)
 - `nkuppan/expensemanager` (Apache-2.0) — Studied migration testing and notification channel/WorkManager structure only; **no code copied**.

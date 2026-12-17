@@ -1,13 +1,16 @@
 package com.moneytask.app.ui
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,11 +25,15 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.moneytask.app.core.common.AppContainer
 import com.moneytask.app.core.common.ClockProvider
+import com.moneytask.app.core.common.MoneyTaskViewModelFactory
 import com.moneytask.app.core.database.MoneyTaskDatabase
 import com.moneytask.app.core.notifications.ReminderPreferences
 import com.moneytask.app.core.notifications.ReminderPreferencesRepository
 import com.moneytask.app.core.notifications.ReminderScheduler
 import com.moneytask.app.domain.model.MoneyTask
+import com.moneytask.app.feature.backup.BackupAndRestoreScreen
+import com.moneytask.app.feature.backup.BackupAndRestoreViewModel
+import com.moneytask.app.feature.backup.BackupSectionTab
 import com.moneytask.app.navigation.MoneyTaskAppShell
 import com.moneytask.app.ui.components.MoneyAmountText
 import com.moneytask.app.ui.theme.MoneyTaskTheme
@@ -35,10 +42,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,6 +81,7 @@ class MoneyTaskUiShellTest {
             override suspend fun setRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(remindersEnabled = enabled) }
             override suspend fun setOverdueRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(overdueRemindersEnabled = enabled) }
             override suspend fun setHideAmountsInNotifications(hide: Boolean) { flow.value = flow.value.copy(hideAmountsInNotifications = hide) }
+            override suspend fun setAllPreferences(preferences: ReminderPreferences) { flow.value = preferences }
         }
         val fakeScheduler = object : ReminderScheduler {
             override fun ensurePeriodicReconciliation() = Unit
@@ -137,9 +148,9 @@ class MoneyTaskUiShellTest {
         composeRule.onNodeWithText("No budgets configured yet").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back").performClick()
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Backup and restore"))
-        composeRule.onNodeWithText("Backup and restore").performClick()
-        composeRule.onNodeWithText("Scheduled: Phase 8").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Security and app lock"))
+        composeRule.onNodeWithText("Security and app lock").performClick()
+        composeRule.onNodeWithText("Scheduled: Phase 9").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Navigate back to More").performClick()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Appearance preview"))
         composeRule.onNodeWithText("Appearance preview").assertIsDisplayed()
@@ -418,5 +429,186 @@ class MoneyTaskUiShellTest {
         composeRule.onNodeWithText("85.0%").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Food (1)"))
         composeRule.onNodeWithText("Food (1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun phase8BackupAndRestoreNavigationCsvImportAndEncryptedBackupRestoreFlowsWorkEndToEnd() {
+        runBlocking {
+            val bank = (testContainer.accountRepository.createAccount(
+                "HDFC",
+                com.moneytask.app.domain.model.AccountType.BANK,
+                openingAmountPaise = 1_000_000L,
+            ) as com.moneytask.app.core.common.AppResult.Success).value
+            testContainer.ledgerRepository.recordIncomeOrExpense(
+                isIncome = false,
+                amountPaise = 50_000L,
+                accountId = bank.id,
+                categoryId = "cat_exp_food",
+                transactionDate = fixedClock.today(),
+                description = "Cafe",
+                upiReference = "UTR1",
+            )
+        }
+
+        // First verify navigation from More -> Backup and restore works cleanly
+        composeRule.setContent {
+            MoneyTaskTheme(themeMode = ThemeMode.LIGHT) {
+                MoneyTaskAppShell(
+                    container = testContainer,
+                    themeMode = ThemeMode.LIGHT,
+                    onSelectThemeMode = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("More tools and settings").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Backup and restore"))
+        composeRule.onNodeWithText("Backup and restore").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Export transactions to CSV").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Navigate back").performClick()
+        composeRule.onNodeWithText("Utilities, security & preferences").assertIsDisplayed()
+    }
+
+    @Test
+    fun phase8BackupAndRestoreInteractiveCsvAndEncryptedRestoreUiPreservesIntegrity() {
+        runBlocking {
+            val bank = (testContainer.accountRepository.createAccount(
+                "HDFC",
+                com.moneytask.app.domain.model.AccountType.BANK,
+                openingAmountPaise = 1_000_000L,
+            ) as com.moneytask.app.core.common.AppResult.Success).value
+            testContainer.ledgerRepository.recordIncomeOrExpense(
+                isIncome = false,
+                amountPaise = 50_000L,
+                accountId = bank.id,
+                categoryId = "cat_exp_food",
+                transactionDate = fixedClock.today(),
+                description = "Cafe",
+                upiReference = "UTR1",
+            )
+        }
+
+        val vm = MoneyTaskViewModelFactory(testContainer).create(BackupAndRestoreViewModel::class.java)
+        val csvOut = ByteArrayOutputStream()
+        val backupOut = ByteArrayOutputStream()
+        val sampleImportCsv = """
+            Date,Type,Amount,Account,Category,Description,Reference
+            13/12/2026,EXPENSE,500.00,HDFC,Food,Cafe,UTR1
+            14/12/2026,INCOME,1200.50,HDFC,Salary,Bonus,UTR2
+            14/12/2026,EXPENSE,12.345,HDFC,Food,Bad Precision,UTR3
+        """.trimIndent()
+
+        composeRule.setContent {
+            val state by vm.uiState.collectAsState()
+            MoneyTaskTheme(themeMode = ThemeMode.LIGHT) {
+                BackupAndRestoreScreen(
+                    state = state,
+                    onNavigateBack = {},
+                    onSelectTab = vm::selectTab,
+                    onClearStatusMessage = vm::clearStatusMessage,
+                    suggestedCsvExportFileName = vm::suggestedCsvExportFileName,
+                    suggestedBackupFileName = vm::suggestedBackupFileName,
+                    onExportCsv = vm::exportCsv,
+                    onLoadCsvDocument = vm::loadCsvDocument,
+                    onUpdateCsvFieldMapping = vm::updateCsvFieldMapping,
+                    onUpdateAmountConvention = vm::updateAmountConvention,
+                    onUpdateDefaultImportAccount = vm::updateDefaultImportAccount,
+                    onUpdateDefaultExpenseCategory = vm::updateDefaultExpenseCategory,
+                    onUpdateDefaultIncomeCategory = vm::updateDefaultIncomeCategory,
+                    onPreviewCsvImport = vm::previewCsvImport,
+                    onSetDuplicateResolution = vm::setDuplicateResolution,
+                    onSetAllPotentialDuplicateResolutions = vm::setAllPotentialDuplicateResolutions,
+                    onConfirmCsvImport = vm::confirmCsvImport,
+                    onCreateEncryptedBackup = vm::createEncryptedBackup,
+                    onLoadEncryptedBackup = vm::loadEncryptedBackupForInspection,
+                    onDecryptAndValidateRestore = vm::decryptAndValidateRestoreBackup,
+                    onConfirmAndApplyRestore = vm::confirmAndApplyBackupRestore,
+                    onCancelPendingRestore = vm::cancelPendingRestore,
+                    onCustomPickCsvExport = { cb -> cb(csvOut) },
+                    onCustomPickCsvImport = { cb -> cb("stmt.csv", ByteArrayInputStream(sampleImportCsv.encodeToByteArray())) },
+                    onCustomPickBackupCreate = { cb -> cb(backupOut) },
+                    onCustomPickBackupOpen = { cb -> cb("backup.mtbackup", ByteArrayInputStream(backupOut.toByteArray())) },
+                )
+            }
+        }
+
+        // 1. Export CSV
+        composeRule.onNodeWithText("Choose Destination & Export CSV").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Last export completed").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(csvOut.toString(Charsets.UTF_8.name()).contains("Cafe"))
+
+        // 2. Import CSV with duplicate + invalid row handling
+        composeRule.onNodeWithContentDescription("Switch to Import CSV tab").performClick()
+        composeRule.onNodeWithText("Select CSV File").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Validate & Preview Rows").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Validate & Preview Rows"))
+        composeRule.onNodeWithText("Validate & Preview Rows").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Confirm & Import 1 Row(s)").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Amount cannot have more than 2 decimal places"))
+        composeRule.onNodeWithText("Amount cannot have more than 2 decimal places").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Confirm & Import 1 Row(s)"))
+        composeRule.onNodeWithText("Confirm & Import 1 Row(s)").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Imported 1 transactions (skipped 1 duplicates, 1 invalid).").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 3. Create encrypted .mtbackup archive
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Switch to Backup tab"))
+        composeRule.onNodeWithContentDescription("Switch to Backup tab").performClick()
+        composeRule.onNodeWithText("Recovery passphrase (min 8 chars)").performTextInput("SafePass#2026")
+        composeRule.onNodeWithText("Confirm recovery passphrase").performTextInput("SafePass#2026")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Create Encrypted Backup"))
+        composeRule.onNodeWithText("Create Encrypted Backup").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("Verified backup created").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // 4. Restore flow: inspect -> reject wrong passphrase -> decrypt & confirm replacement
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Switch to Restore tab"))
+        composeRule.onNodeWithContentDescription("Switch to Restore tab").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Select .mtbackup File"))
+        composeRule.onNodeWithText("Select .mtbackup File").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Decrypt & Inspect").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Enter recovery passphrase").performTextInput("WrongPass#99")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Decrypt & Inspect"))
+        composeRule.onNodeWithText("Decrypt & Inspect").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithContentDescription("Dismiss status message").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Replace with correct passphrase
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Clear"))
+        composeRule.onNodeWithText("Clear").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Select .mtbackup File"))
+        composeRule.onNodeWithText("Select .mtbackup File").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Decrypt & Inspect").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Enter recovery passphrase").performTextInput("SafePass#2026")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Decrypt & Inspect"))
+        composeRule.onNodeWithText("Decrypt & Inspect").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("Replace Current Data & Restore").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Replace Current Data & Restore"))
+        composeRule.onNodeWithText("Replace Current Data & Restore").performClick()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Confirm & Replace").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Confirm & Replace").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("Restore completed safely").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

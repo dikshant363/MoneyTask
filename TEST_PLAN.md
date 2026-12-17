@@ -32,8 +32,9 @@
 
 ## 3. Integration Tests
 - End-to-end "Pay Bill" & "Savings Transfer" flows: task → ledger transaction (`EXPENSE` / `TRANSFER`) → `TaskPayment` allocation → remaining balance & derived `PaymentStatus` update → void payment reconciliation.
-- CSV import preview, duplicate detection, invalid-row error reporting, and atomic rollback on forced error (Phase 8).
-- Encrypted backup export (`.mtbackup`), tampered-file / wrong-passphrase rejection (`BackupCryptoTest`), and verified restore with balance reconciliation (Phase 8).
+- CSV import preview, duplicate detection (exact-ID + composite + intra-file), invalid-row error reporting, voided/transfer/missing-account handling, and atomic rollback on forced error (`CsvEngineTest`, `PortabilityIntegrationTest`).
+- Encrypted backup export (`.mtbackup` Container v2 w/ AAD), wrong-passphrase / tampered tag / tampered header/salt/IV / truncated / future-version rejection (`BackupCryptoTest`), cross-device restore simulation, forced mid-restore `ENOSPC` failure rollback, full 11-table financial regression (`PortabilityIntegrationTest`), and SQLCipher close/reopen verification (`DatabaseMigrationTest`).
+- Interactive Backup & Restore Compose UI workflows (`BackupAndRestoreViewModelTest`, `MoneyTaskUiShellTest`: `58` JVM unit tests + `15` connected Android tests PASS).
 - Local reminder scheduling (`WorkManager` via `WorkManagerTestInitHelper` / `TaskReminderEvaluator`), edit rescheduling, completion/cancellation/archival cancellation, privacy masking, and real `MY_PACKAGE_REPLACED` + `adb reboot` (`BOOT_COMPLETED`) reconciliation (`TaskBootAndUpdateReceiver`) with deduplication verified (38 JVM unit tests + 10 connected Android tests PASS).
 
 ## 4. Compose UI & Accessibility Tests (`app/src/androidTest`)

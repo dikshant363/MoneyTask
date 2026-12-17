@@ -34,6 +34,8 @@ import com.moneytask.app.feature.accounts.AccountsScreen
 import com.moneytask.app.feature.accounts.AccountsViewModel
 import com.moneytask.app.feature.activity.ActivityScreen
 import com.moneytask.app.feature.activity.ActivityViewModel
+import com.moneytask.app.feature.backup.BackupAndRestoreScreen
+import com.moneytask.app.feature.backup.BackupAndRestoreViewModel
 import com.moneytask.app.feature.budgets.BudgetsScreen
 import com.moneytask.app.feature.budgets.BudgetsViewModel
 import com.moneytask.app.feature.calendar.FinancialCalendarScreen
@@ -82,6 +84,7 @@ fun MoneyTaskAppShell(
     val goalsViewModel: SavingsGoalsViewModel = viewModel(factory = factory)
     val calendarViewModel: FinancialCalendarViewModel = viewModel(factory = factory)
     val morePrefsViewModel: MorePreferencesViewModel = viewModel(factory = factory)
+    val backupAndRestoreViewModel: BackupAndRestoreViewModel = viewModel(factory = factory)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -263,6 +266,9 @@ fun MoneyTaskAppShell(
                             MoreSection.FINANCIAL_CALENDAR -> navController.navigate(MoneyTaskRoutes.CALENDAR) {
                                 launchSingleTop = true
                             }
+                            MoreSection.BACKUP_AND_RESTORE -> navController.navigate(MoneyTaskRoutes.BACKUP_AND_RESTORE) {
+                                launchSingleTop = true
+                            }
                             else -> navController.navigate(MoneyTaskRoutes.moreDetail(section.id)) {
                                 launchSingleTop = true
                             }
@@ -359,6 +365,34 @@ fun MoneyTaskAppShell(
                     onNextMonth = calendarViewModel::nextMonth,
                     onJumpToToday = calendarViewModel::jumpToToday,
                     onSelectDate = calendarViewModel::selectDate,
+                )
+            }
+
+            composable(MoneyTaskRoutes.BACKUP_AND_RESTORE) {
+                val state by backupAndRestoreViewModel.uiState.collectAsStateWithLifecycle()
+                BackupAndRestoreScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onSelectTab = backupAndRestoreViewModel::selectTab,
+                    onClearStatusMessage = backupAndRestoreViewModel::clearStatusMessage,
+                    suggestedCsvExportFileName = backupAndRestoreViewModel::suggestedCsvExportFileName,
+                    suggestedBackupFileName = backupAndRestoreViewModel::suggestedBackupFileName,
+                    onExportCsv = backupAndRestoreViewModel::exportCsv,
+                    onLoadCsvDocument = backupAndRestoreViewModel::loadCsvDocument,
+                    onUpdateCsvFieldMapping = backupAndRestoreViewModel::updateCsvFieldMapping,
+                    onUpdateAmountConvention = backupAndRestoreViewModel::updateAmountConvention,
+                    onUpdateDefaultImportAccount = backupAndRestoreViewModel::updateDefaultImportAccount,
+                    onUpdateDefaultExpenseCategory = backupAndRestoreViewModel::updateDefaultExpenseCategory,
+                    onUpdateDefaultIncomeCategory = backupAndRestoreViewModel::updateDefaultIncomeCategory,
+                    onPreviewCsvImport = backupAndRestoreViewModel::previewCsvImport,
+                    onSetDuplicateResolution = backupAndRestoreViewModel::setDuplicateResolution,
+                    onSetAllPotentialDuplicateResolutions = backupAndRestoreViewModel::setAllPotentialDuplicateResolutions,
+                    onConfirmCsvImport = backupAndRestoreViewModel::confirmCsvImport,
+                    onCreateEncryptedBackup = backupAndRestoreViewModel::createEncryptedBackup,
+                    onLoadEncryptedBackup = backupAndRestoreViewModel::loadEncryptedBackupForInspection,
+                    onDecryptAndValidateRestore = backupAndRestoreViewModel::decryptAndValidateRestoreBackup,
+                    onConfirmAndApplyRestore = backupAndRestoreViewModel::confirmAndApplyBackupRestore,
+                    onCancelPendingRestore = backupAndRestoreViewModel::cancelPendingRestore,
                 )
             }
 

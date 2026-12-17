@@ -14,6 +14,7 @@ import com.moneytask.app.data.repository.RoomCategoryRepository
 import com.moneytask.app.data.repository.RoomGoalRepository
 import com.moneytask.app.data.repository.RoomImportBatchRepository
 import com.moneytask.app.data.repository.RoomLedgerRepository
+import com.moneytask.app.data.repository.RoomPortabilityRepository
 import com.moneytask.app.data.repository.RoomTaskRepository
 import com.moneytask.app.domain.repository.AccountRepository
 import com.moneytask.app.domain.repository.BudgetRepository
@@ -21,6 +22,7 @@ import com.moneytask.app.domain.repository.CategoryRepository
 import com.moneytask.app.domain.repository.GoalRepository
 import com.moneytask.app.domain.repository.ImportBatchRepository
 import com.moneytask.app.domain.repository.LedgerRepository
+import com.moneytask.app.domain.repository.PortabilityRepository
 import com.moneytask.app.domain.repository.TaskRepository
 import kotlinx.coroutines.withContext
 
@@ -69,6 +71,17 @@ class AppContainer(
     }
     val importBatchRepository: ImportBatchRepository by lazy {
         RoomImportBatchRepository(database, dispatchers)
+    }
+    val portabilityRepository: PortabilityRepository by lazy {
+        RoomPortabilityRepository(
+            appContext = appContext,
+            database = database,
+            useSqlCipherForStaging = databaseOverride == null,
+            reminderPreferencesRepository = reminderPreferencesRepository,
+            reminderScheduler = reminderScheduler,
+            clock = clock,
+            dispatchers = dispatchers,
+        )
     }
 
     suspend fun verifyEncryptedDatabaseReady(): AppResult<String> = withContext(dispatchers.io) {

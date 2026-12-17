@@ -73,6 +73,7 @@ class RecurrenceAndNotificationTest {
         override suspend fun setRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(remindersEnabled = enabled) }
         override suspend fun setOverdueRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(overdueRemindersEnabled = enabled) }
         override suspend fun setHideAmountsInNotifications(hide: Boolean) { flow.value = flow.value.copy(hideAmountsInNotifications = hide) }
+        override suspend fun setAllPreferences(preferences: ReminderPreferences) { flow.value = preferences }
     }
 
     @Before

@@ -65,4 +65,13 @@ interface AccountDao {
 
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun deleteById(id: String): Int
+
+    @Query("SELECT * FROM accounts ORDER BY created_at ASC, id ASC")
+    suspend fun getAllRaw(): List<AccountEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<AccountEntity>)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
 }

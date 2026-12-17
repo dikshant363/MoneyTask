@@ -74,6 +74,15 @@ interface BudgetDao {
 
     @Query("DELETE FROM budgets WHERE id = :id")
     suspend fun deleteById(id: String): Int
+
+    @Query("SELECT * FROM budgets ORDER BY start_date ASC, id ASC")
+    suspend fun getAllRaw(): List<BudgetEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<BudgetEntity>)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
 }
 
 data class SavingsGoalWithAllocatedRow(
@@ -162,6 +171,24 @@ interface SavingsGoalDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAllocation(allocation: GoalAllocationEntity)
+
+    @Query("SELECT * FROM savings_goals ORDER BY title ASC, id ASC")
+    suspend fun getAllGoalsRaw(): List<SavingsGoalEntity>
+
+    @Query("SELECT * FROM goal_allocations ORDER BY created_at ASC, id ASC")
+    suspend fun getAllAllocationsRaw(): List<GoalAllocationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAllGoals(items: List<SavingsGoalEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAllAllocations(items: List<GoalAllocationEntity>)
+
+    @Query("DELETE FROM goal_allocations")
+    suspend fun deleteAllAllocations()
+
+    @Query("DELETE FROM savings_goals")
+    suspend fun deleteAllGoals()
 }
 
 @Dao
@@ -172,4 +199,13 @@ interface ImportBatchDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(batch: ImportBatchEntity)
+
+    @Query("SELECT * FROM import_batches ORDER BY imported_at ASC, id ASC")
+    suspend fun getAllRaw(): List<ImportBatchEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<ImportBatchEntity>)
+
+    @Query("DELETE FROM import_batches")
+    suspend fun deleteAll()
 }

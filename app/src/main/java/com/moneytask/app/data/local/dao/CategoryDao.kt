@@ -79,4 +79,13 @@ interface CategoryDao {
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: String): Int
+
+    @Query("SELECT * FROM categories ORDER BY is_default DESC, name ASC, id ASC")
+    suspend fun getAllRaw(): List<CategoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAllAbort(categories: List<CategoryEntity>)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }

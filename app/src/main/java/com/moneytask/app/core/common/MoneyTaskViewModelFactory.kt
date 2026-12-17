@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.moneytask.app.feature.accounts.AccountDetailViewModel
 import com.moneytask.app.feature.accounts.AccountsViewModel
 import com.moneytask.app.feature.activity.ActivityViewModel
+import com.moneytask.app.feature.backup.BackupAndRestoreViewModel
 import com.moneytask.app.feature.budgets.BudgetsViewModel
 import com.moneytask.app.feature.calendar.FinancialCalendarViewModel
 import com.moneytask.app.feature.categories.CategoriesViewModel
@@ -89,6 +90,15 @@ class MoneyTaskViewModelFactory(
         modelClass.isAssignableFrom(MorePreferencesViewModel::class.java) -> MorePreferencesViewModel(
             reminderPreferencesRepository = container.reminderPreferencesRepository,
             reminderScheduler = container.reminderScheduler,
+        ) as T
+
+        modelClass.isAssignableFrom(BackupAndRestoreViewModel::class.java) -> BackupAndRestoreViewModel(
+            portabilityRepository = container.portabilityRepository,
+            accountRepository = container.accountRepository,
+            categoryRepository = container.categoryRepository,
+            ledgerRepository = container.ledgerRepository,
+            importBatchRepository = container.importBatchRepository,
+            clock = container.clock,
         ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

@@ -47,12 +47,15 @@ MoneyTask stores sensitive personal financial records strictly on the owner's An
 ---
 
 ## 5. Encrypted User-Controlled Local Backups
-- **Independence from Device Keystore:** Encrypted `.mtbackup` exports derive their encryption key strictly from a **user-supplied recovery passphrase** (never the device Android Keystore), guaranteeing the backup can be restored on a different or reset Android device.
-- **Cryptography:**
-  - KDF: `PBKDF2WithHmacSHA256` with fresh 16-byte `SecureRandom` salt (`>= 210,000` iterations) → 256-bit AES key.
-  - Cipher: `AES/GCM/NoPadding` with fresh 12-byte `SecureRandom` IV and 128-bit GCM authentication tag.
-  - Format: Versioned header (`formatVersion`, `schemaVersion`, `kdfIterations`, Base64 `salt`, Base64 `iv`) + authenticated ciphertext of serialized JSON archive + SHA-256 payload digest.
-- **Atomic Restore Protocol:**
-  1. Validate container header & version, prompt for recovery passphrase, and authenticate/decrypt via AES-GCM (any wrong passphrase or tampering fails before DB mutation).
-  2. Validate archive JSON schema, foreign keys, and `Long` paise invariants.
-  3. Snapshot current DB to internal recovery file, ask user confirmation with summary counts, replace records atomically, run balance reconciliation, and roll back cleanly on any failure.
+- **Independence from Device Keystore:** Encrypted `.mtbackup` exports derive their encryption key strictly from a **user-supplied recovery passphrase** (never the device Android Keystore), guaranteeing portability across different or reset Android devices. Passphrase fields use transient non-saveable Compose memory (`remember` only), are converted to `CharArray`s cleared right after crypto calls, and are never persisted or logged.
+- **Container v2 Specification & Cryptography (`BackupCrypto`):**
+  - Magic signature: `0x4D54424B` (`"MTBK"`), format version `2` (legacy v1 still decryptable; unknown/future versions rejected), max container size guard `50 MiB`.
+  - Unencrypted AAD-authenticated JSON header: `formatVersion`, `createdAtEpochMillis`, `appVersionName`, `appVersionCode`, `schemaVersion`, `cipherAlgorithm = "AES-256-GCM"`, `kdfAlgorithm = "PBKDF2-HMAC-SHA256"`, `kdfIterations` (inspected safely before requesting passphrase).
+  - KDF: `PBKDF2WithHmacSHA256` with fresh 16-byte `SecureRandom` salt (`210,000` default iterations, min `100,000`; backup creation enforces `>= 8` char confirmed passphrase) → 256-bit AES key.
+  - Cipher: `AES/GCM/NoPadding` with fresh 12-byte `SecureRandom` IV, 128-bit GCM authentication tag, and entire header prefix (`magic + version + metaJson + salt + iv`) bound as GCM Additional Authenticated Data (`cipher.updateAAD`) so any metadata/salt/IV/tag tampering fails decryption immediately.
+  - Payload integrity: canonical UTF-8 JSON (`BackupSerializer`) across all 11 Room tables + `ReminderPreferences` protected by an inner `dataSha256` constant-time digest check.
+  - Round-trip verification: `createEncryptedBackup` decrypts and decodes the generated container in memory before streaming via SAF `ACTION_CREATE_DOCUMENT`.
+- **Two-Stage Validated Restore Protocol (`RoomPortabilityRepository`):**
+  1. Validate signature, size cap, format version, and header metadata (`inspectEncryptedBackupHeader`).
+  2. Prompt for recovery passphrase, verify AES-GCM + AAD tag, verify `dataSha256`, enforce schema compatibility (`<= v4`), and load into an **isolated SQLCipher temporary Room staging DB** (`PRAGMA foreign_key_check` + `FinancialIntegrityValidator` ledger/transfer/task/goal reconciliation) before asking user confirmation.
+  3. On explicit destructive confirmation dialog, encrypt an internal recovery point inside `noBackupFilesDir`, replace all 11 tables in FK-safe order inside `database.withTransaction`, re-verify post-restore snapshot reconciliation, update `ReminderPreferencesStore`, trigger `ReminderScheduler` reconciliation, and shred/delete staging & recovery files cleanly in `finally` (preserving existing data 100% if any error or simulated disk-space abort occurs).

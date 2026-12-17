@@ -26,6 +26,7 @@ interface ReminderPreferencesRepository {
     suspend fun setRemindersEnabled(enabled: Boolean)
     suspend fun setOverdueRemindersEnabled(enabled: Boolean)
     suspend fun setHideAmountsInNotifications(hide: Boolean)
+    suspend fun setAllPreferences(preferences: ReminderPreferences)
 }
 
 class DataStoreReminderPreferencesRepository(
@@ -55,6 +56,14 @@ class DataStoreReminderPreferencesRepository(
 
     override suspend fun setHideAmountsInNotifications(hide: Boolean) {
         dataStore.edit { it[KEY_HIDE_AMOUNTS] = hide }
+    }
+
+    override suspend fun setAllPreferences(preferences: ReminderPreferences) {
+        dataStore.edit { prefs ->
+            prefs[KEY_REMINDERS_ENABLED] = preferences.remindersEnabled
+            prefs[KEY_OVERDUE_ENABLED] = preferences.overdueRemindersEnabled
+            prefs[KEY_HIDE_AMOUNTS] = preferences.hideAmountsInNotifications
+        }
     }
 
     private companion object {

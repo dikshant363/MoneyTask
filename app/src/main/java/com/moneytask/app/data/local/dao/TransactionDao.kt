@@ -83,4 +83,19 @@ interface TransactionDao {
         replacedByTransactionId: String?,
         updatedAt: Long,
     ): Int
+
+    @Query("SELECT COUNT(*) FROM transactions")
+    suspend fun countAll(): Int
+
+    @Query("SELECT * FROM transactions ORDER BY transaction_date ASC, created_at ASC, id ASC LIMIT :limit OFFSET :offset")
+    suspend fun getTransactionsPage(limit: Int, offset: Int): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions ORDER BY transaction_date ASC, created_at ASC, id ASC")
+    suspend fun getAllRaw(): List<TransactionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<TransactionEntity>)
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }

@@ -2,9 +2,9 @@ package com.moneytask.app.feature.more
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.EnhancedEncryption
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PieChart
@@ -59,7 +59,7 @@ enum class MoreSection(
         title = "Backup and restore",
         subtitle = "CSV import/export & encrypted .mtbackup archives",
         targetPhase = "Phase 8",
-        icon = Icons.Outlined.Backup,
+        icon = Icons.Outlined.EnhancedEncryption,
     ),
     SECURITY_AND_APP_LOCK(
         id = "security",

@@ -171,6 +171,15 @@ interface MoneyTaskDao {
         stage: String,
         updatedAt: Long,
     ): Int
+
+    @Query("SELECT * FROM money_tasks ORDER BY created_at ASC, id ASC")
+    suspend fun getAllRaw(): List<MoneyTaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<MoneyTaskEntity>)
+
+    @Query("DELETE FROM money_tasks")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -216,6 +225,15 @@ interface TaskPaymentDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: TaskPaymentEntity)
+
+    @Query("SELECT * FROM task_payments ORDER BY created_at ASC, id ASC")
+    suspend fun getAllRaw(): List<TaskPaymentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<TaskPaymentEntity>)
+
+    @Query("DELETE FROM task_payments")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -244,4 +262,13 @@ interface RecurringRuleDao {
 
     @Query("DELETE FROM recurring_rules WHERE id = :id")
     suspend fun deleteById(id: String): Int
+
+    @Query("SELECT * FROM recurring_rules ORDER BY start_date ASC, id ASC")
+    suspend fun getAllRaw(): List<RecurringRuleEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<RecurringRuleEntity>)
+
+    @Query("DELETE FROM recurring_rules")
+    suspend fun deleteAll()
 }

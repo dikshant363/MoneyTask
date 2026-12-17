@@ -7,21 +7,33 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.moneytask.app.core.common.AppResult
 import com.moneytask.app.core.common.ClockProvider
 import com.moneytask.app.core.common.DefaultDispatcherProvider
+import com.moneytask.app.core.notifications.ReminderPreferences
+import com.moneytask.app.core.notifications.ReminderPreferencesRepository
+import com.moneytask.app.core.notifications.ReminderScheduler
+import com.moneytask.app.core.portability.FinancialIntegrityValidator
 import com.moneytask.app.core.security.DatabaseKeyManager
 import com.moneytask.app.data.repository.RoomAccountRepository
 import com.moneytask.app.data.repository.RoomBudgetRepository
 import com.moneytask.app.data.repository.RoomCategoryRepository
 import com.moneytask.app.data.repository.RoomGoalRepository
 import com.moneytask.app.data.repository.RoomLedgerRepository
+import com.moneytask.app.data.repository.RoomPortabilityRepository
+import com.moneytask.app.data.repository.RoomTaskRepository
 import com.moneytask.app.domain.model.AccountType
 import com.moneytask.app.domain.model.Budget
 import com.moneytask.app.domain.model.BudgetPeriod
+import com.moneytask.app.domain.model.MoneyTask
 import com.moneytask.app.domain.model.RolloverPolicy
 import com.moneytask.app.domain.model.SavingsGoal
+import com.moneytask.app.domain.model.TaskType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import java.io.ByteArrayOutputStream
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -348,6 +360,107 @@ class DatabaseMigrationTest {
         } finally {
             db2.close()
             context.deleteDatabase(tempDbName)
+        }
+    }
+
+    @Test
+    fun encryptedSqlCipherPhase8BackupRestoreAndCloseReopenPreservesIntegrity() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val keyManager = DatabaseKeyManager(context)
+        val srcDbName = "test_encrypted_p8_src.db"
+        val dstDbName = "test_encrypted_p8_dst.db"
+        context.deleteDatabase(srcDbName)
+        context.deleteDatabase(dstDbName)
+
+        val clock = object : ClockProvider {
+            override fun nowInstant(): Instant = Instant.ofEpochMilli(1_771_200_000_000L)
+            override fun today(): LocalDate = LocalDate.of(2026, 12, 16)
+            override fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+        }
+        val dispatchers = DefaultDispatcherProvider()
+        val prefs1 = object : ReminderPreferencesRepository {
+            private val flow = MutableStateFlow(ReminderPreferences(remindersEnabled = false, hideAmountsInNotifications = true))
+            override fun observePreferences(): Flow<ReminderPreferences> = flow
+            override suspend fun getPreferences(): ReminderPreferences = flow.value
+            override suspend fun setRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(remindersEnabled = enabled) }
+            override suspend fun setOverdueRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(overdueRemindersEnabled = enabled) }
+            override suspend fun setHideAmountsInNotifications(hide: Boolean) { flow.value = flow.value.copy(hideAmountsInNotifications = hide) }
+            override suspend fun setAllPreferences(preferences: ReminderPreferences) { flow.value = preferences }
+        }
+        val scheduler = object : ReminderScheduler {
+            override fun ensurePeriodicReconciliation() = Unit
+            override fun scheduleOrCancelForTask(task: MoneyTask) = Unit
+            override fun cancelForTask(taskId: String) = Unit
+            override fun triggerImmediateReconciliation() = Unit
+        }
+
+        val dbKey = keyManager.getOrCreateDatabasePassphrase()
+        val srcDb = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, srcDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(dbKey))
+            .build()
+
+        val backupBytes: ByteArray
+        val sourceSnapshot = try {
+            val accRepo = RoomAccountRepository(srcDb, clock, dispatchers)
+            val catRepo = RoomCategoryRepository(srcDb, clock, dispatchers)
+            val ledgerRepo = RoomLedgerRepository(srcDb, clock, dispatchers)
+            val taskRepo = RoomTaskRepository(srcDb, clock, dispatchers)
+            val budgetRepo = RoomBudgetRepository(srcDb, dispatchers)
+            val goalRepo = RoomGoalRepository(srcDb, clock, dispatchers)
+            val portRepo = RoomPortabilityRepository(context, srcDb, true, prefs1, scheduler, clock, dispatchers)
+
+            catRepo.seedDefaultCategories()
+            val bank = (accRepo.createAccount("HDFC", AccountType.BANK, 500_000L) as AppResult.Success).value
+            val cash = (accRepo.createAccount("Cash", AccountType.CASH, 100_000L) as AppResult.Success).value
+            ledgerRepo.recordIncomeOrExpense(false, 25_000L, bank.id, "cat_exp_food", clock.today(), "Lunch")
+            ledgerRepo.transferBetweenAccounts(bank.id, cash.id, 50_000L, clock.today(), "ATM")
+            val bill = (taskRepo.createTask("Internet", "Fiber", TaskType.BILL, 99_900L, clock.today()) as AppResult.Success).value
+            taskRepo.recordTaskPayment(bill.id, bank.id, "cat_exp_utilities", 40_000L, clock.today(), "Part")
+            budgetRepo.upsertBudget(Budget("b-1", "cat_exp_food", 100_000L, "INR", BudgetPeriod.MONTHLY, LocalDate.of(2026, 12, 1), RolloverPolicy.CARRY_UNUSED))
+            goalRepo.createGoal(SavingsGoal("g-1", "Emergency", 300_000L))
+            goalRepo.recordAllocation("g-1", 50_000L)
+
+            val baos = ByteArrayOutputStream()
+            val created = (portRepo.createEncryptedBackup("SqlCipher!99".toCharArray(), "SqlCipher!99".toCharArray(), baos) as AppResult.Success).value
+            backupBytes = baos.toByteArray()
+            created.snapshot
+        } finally {
+            srcDb.close()
+            context.deleteDatabase(srcDbName)
+        }
+
+        val prefs2 = object : ReminderPreferencesRepository {
+            private val flow = MutableStateFlow(ReminderPreferences())
+            override fun observePreferences(): Flow<ReminderPreferences> = flow
+            override suspend fun getPreferences(): ReminderPreferences = flow.value
+            override suspend fun setRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(remindersEnabled = enabled) }
+            override suspend fun setOverdueRemindersEnabled(enabled: Boolean) { flow.value = flow.value.copy(overdueRemindersEnabled = enabled) }
+            override suspend fun setHideAmountsInNotifications(hide: Boolean) { flow.value = flow.value.copy(hideAmountsInNotifications = hide) }
+            override suspend fun setAllPreferences(preferences: ReminderPreferences) { flow.value = preferences }
+        }
+        val dstDb1 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dstDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(keyManager.getOrCreateDatabasePassphrase()))
+            .build()
+        try {
+            val dstPort = RoomPortabilityRepository(context, dstDb1, true, prefs2, scheduler, clock, dispatchers)
+            val (_, decrypted) = (dstPort.decryptAndValidateBackupForRestore("backup.mtbackup", backupBytes, "SqlCipher!99".toCharArray()) as AppResult.Success).value
+            val restored = (dstPort.applyValidatedBackupRestore(decrypted) as AppResult.Success).value
+            assertEquals(sourceSnapshot, restored.restoredSnapshot)
+            assertTrue(restored.remindersReconciled)
+        } finally {
+            dstDb1.close()
+        }
+
+        val dstDb2 = Room.databaseBuilder(context, MoneyTaskDatabase::class.java, dstDbName)
+            .openHelperFactory(SqlCipherDatabaseFactory.createOpenHelperFactory(keyManager.getOrCreateDatabasePassphrase()))
+            .build()
+        try {
+            val reopenedSnapshot = FinancialIntegrityValidator.validateAndSnapshot(dstDb2, prefs2.getPreferences()).getOrThrow()
+            assertEquals(sourceSnapshot, reopenedSnapshot)
+            assertEquals(535_000L, reopenedSnapshot.netWorthPaise) // 500k + 100k - 25k - 40k
+        } finally {
+            dstDb2.close()
+            context.deleteDatabase(dstDbName)
         }
     }
 }
