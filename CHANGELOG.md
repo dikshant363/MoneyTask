@@ -1,10 +1,11 @@
 # Changelog
 
-## [1.0.0] — Phase 12: Open-Source Licensing, Contributor Docs & GitHub Launch Prep (2026-12-17)
+## [1.0.0] — Phase 12: Open-Source Licensing, Contributor Docs & GitHub Launch (2026-12-17)
 ### Added & Changed
-- **Apache License 2.0 & Notices:** Added [LICENSE](LICENSE) (`Apache-2.0`, `Copyright 2026 Dikshant Aggarwal`), [NOTICE](NOTICE), and expanded [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with full runtime and test-dependency compatibility checks.
+- **Apache License 2.0 & Notices:** Added canonical [LICENSE](LICENSE) (`Apache-2.0` recognized by GitHub), [NOTICE](NOTICE) (`Copyright 2026 Dikshant Aggarwal`), and expanded [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with full runtime and test-dependency compatibility checks.
 - **Pre-Publication Security Audit (`PUBLICATION_SECURITY_AUDIT.md`):** Verified clean 6-commit Git history (`NO_SUSPECT_BINARY_IN_HISTORY`), external keystore boundary (`~/.moneytask-release/moneytask-release.jks`), sanitized `/Users/<username>/...` workspace path references in working-tree docs, and added GitHub Private Vulnerability Reporting policy to [SECURITY.md](SECURITY.md).
 - **Open-Source Community & CI Scaffolding:** Added [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SUPPORT.md](SUPPORT.md), [ROADMAP.md](ROADMAP.md), [.editorconfig](.editorconfig), `.github/ISSUE_TEMPLATE/*`, `.github/DISCUSSION_TEMPLATE/*`, `.github/PULL_REQUEST_TEMPLATE.md`, and SHA-pinned workflows ([android-ci.yml](.github/workflows/android-ci.yml), [release-validation.yml](.github/workflows/release-validation.yml)); updated [README.md](README.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md) with `v1.0.0` SHA-256 and signature verification instructions.
+- **GitHub Publication (`dikshant363/MoneyTask` & `v1.0.0` Release):** Published public repository (`https://github.com/dikshant363/MoneyTask`), configured 11 topics, 7 labels, Discussions, branch protection on `main`, published GitHub Release `v1.0.0` (`8d55ba0`) with `moneytask-v1.0.0-release.apk` (`cf7a2d4b...`) verified via public download and `apksigner`, verified live `Android CI` (`50067965059`) & `Release Validation` (`50067964808`) on `8cdd756`, and published [PHASE_12_GITHUB_PUBLICATION_AUDIT.md](PHASE_12_GITHUB_PUBLICATION_AUDIT.md).
 
 ## [1.0.0] — Phase 11: Production Release Packaging, Branding, Signing & Final Audit (2026-12-17)
 ### Added & Changed
